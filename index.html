@@ -7,10 +7,10 @@
 
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
-  html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:#0d1020; color:#eef2ff;
+  html, body { margin:0; padding:0; width:100%; height:100%; position:fixed; inset:0; overflow:hidden; background:#0d1020; color:#eef2ff;
     font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
   button { font-family:inherit; color:inherit; border:none; background:none; cursor:pointer; }
-  #app { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:100%; height:100%; }
+  #app { position:absolute; left:50%; top:50%; transform-origin:center center; width:100%; height:100%; }
 
   #menu { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center;
     padding:24px 16px; overflow-y:auto;
@@ -121,7 +121,7 @@
 
   <div id="menu">
     <h1>班 级 格 斗</h1>
-    <div class="sub">LOCAL 2P · 联机对战 · 画面90度 v4 · 角色可重复选</div>
+    <div class="sub">LOCAL 2P · 联机对战 · 双端预测 v6 · 角色可重复选</div>
     <div class="pick-row">
       <div class="pick-col p1"><h2>我方 / 1P</h2><div class="cards" id="cards1"></div></div>
       <div class="pick-col p2"><h2>对方 / 2P</h2><div class="cards" id="cards2"></div></div>
@@ -184,7 +184,7 @@
 let f1=null, f2=null, inGame=false, running=false, shake=0, flash=0, lastT=0, winner=0;
 const VIEW = { mirror:false, x(v){ return this.mirror ? W-v : v; }, face(v){ return this.mirror ? -v : v; } };
 const NET = { role:'local', selfIdx:0, client:null, base:'', room:'', pick:null, peerPick:null,
-  netIn:{x:0,acts:[]}, pendingActs:[], lastX:0, stateT:0, joinT:0, joined:false, started:false, timer:null, connTimer:null };
+  netIn:{x:0,acts:[]}, pendingActs:[], lastX:0, stateT:0, joinT:0, joined:false, started:false, timer:null, connTimer:null, pendingWin:0 };
 let chessPieces = [];
 let hitFx = [];
 let fxT = 0;
@@ -282,22 +282,27 @@ const layoutBtn = document.getElementById('layoutBtn');
 const ROT = { dir:1, auto:true };
 function rotDeg(){
   if(mode!=='touch') return 0;
-  if(innerWidth > innerHeight) return 0;
+  const v = vpSize();
+  if(v.w > v.h) return 0;
   if(!ROT.auto) return ROT.dir*90;
   const ang = screen.orientation && screen.orientation.angle;
   if(ang===270 || ang===-90) return -90;
   return 90;
 }
+function vpSize(){
+  const vv = window.visualViewport;
+  const w = (vv && vv.width) ? Math.round(vv.width) : innerWidth;
+  const h = (vv && vv.height) ? Math.round(vv.height) : innerHeight;
+  return { w:Math.max(1,w), h:Math.max(1,h) };
+}
 function applyStage(){
   const app = document.getElementById('app');
-  const deg = rotDeg();
-  if(deg===0){
-    app.style.width='100%'; app.style.height='100%';
-    app.style.transform='translate(-50%,-50%)';
-  } else {
-    app.style.width = innerHeight+'px'; app.style.height = innerWidth+'px';
-    app.style.transform='translate(-50%,-50%) rotate('+deg+'deg)';
-  }
+  const deg = rotDeg(), v = vpSize();
+  const w = deg===0 ? v.w : v.h;
+  const h = deg===0 ? v.h : v.w;
+  app.style.width = w+'px'; app.style.height = h+'px';
+  app.style.marginLeft = (-w/2)+'px'; app.style.marginTop = (-h/2)+'px';
+  app.style.transform = 'rotate('+deg+'deg)';
 }
 function toVirtual(dx,dy){
   const d = rotDeg();
@@ -308,9 +313,9 @@ function toVirtual(dx,dy){
 function isPortraitBlock(){ return false; }
 function syncOrientationUI(){
   const app = document.getElementById('app');
-  const deg = rotDeg();
-  const wantW = deg===0 ? innerWidth : innerHeight;
-  const wantH = deg===0 ? innerHeight : innerWidth;
+  const deg = rotDeg(), v = vpSize();
+  const wantW = deg===0 ? v.w : v.h;
+  const wantH = deg===0 ? v.h : v.w;
   if(app.clientWidth!==wantW || app.clientHeight!==wantH || W!==wantW || H!==wantH){
     applyStage(); resize();
   }
@@ -333,7 +338,7 @@ function applyMode(){
   document.getElementById('stick2').style.display = two ? 'block' : 'none';
   document.getElementById('pad2').style.display  = two ? 'grid' : 'none';
   layoutBtn.textContent = '布局：' + (mode==='touch'?'手机':'电脑') + (isTouchDevice?' (自动)':'');
-  document.getElementById('flipBtn').style.display = (mode==='touch' && innerHeight>innerWidth) ? 'block' : 'none';
+  document.getElementById('flipBtn').style.display = (mode==='touch' && vpSize().h>vpSize().w) ? 'block' : 'none';
   applyStage();
 }
 layoutBtn.onclick = ()=>{
@@ -345,9 +350,12 @@ document.getElementById('flipBtn').onclick = ()=>{
   ROT.auto=false; ROT.dir = -ROT.dir;
   applyStage(); resize();
 };
-addEventListener('orientationchange', ()=>{ applyStage(); resize(); syncOrientationUI(); });
+addEventListener('orientationchange', ()=>{ ROT.auto=true; applyStage(); resize(); syncOrientationUI(); });
 addEventListener('fullscreenchange', ()=>{ resize(); syncOrientationUI(); });
-if(window.visualViewport) visualViewport.addEventListener('resize', ()=>{ resize(); syncOrientationUI(); });
+if(window.visualViewport){
+  visualViewport.addEventListener('resize', ()=>{ resize(); syncOrientationUI(); });
+  visualViewport.addEventListener('scroll', ()=>{ resize(); syncOrientationUI(); });
+}
 
 let sel = { p1:ROSTER[0].id, p2:ROSTER[0].id };
 function cardHTML(c, side){
@@ -513,7 +521,7 @@ function beginBattle(role, id1, id2){
   document.getElementById('backBtn').style.display='block';
   inGame = true;
   NET.role = role; NET.selfIdx = (role==='guest') ? 1 : 0; VIEW.mirror = NET.selfIdx===1;
-  winner = 0; NET.netIn = {x:0,acts:[]}; NET.pendingActs=[]; NET.stateT=0;
+  winner = 0; NET.netIn = {x:0,acts:[]}; NET.pendingActs=[]; NET.stateT=0; NET.pendingWin=0; NET.lastX=0;
   document.getElementById('lobby').style.display='none';
   tryLockLandscape();
   document.getElementById('againBtn').style.display='block';
@@ -537,7 +545,7 @@ function landHit(a, b){
   const m = a.move;
 
   if(m.fx==='shot' || m.fx==='flashbang' || m.fx==='spray'){ triggerFx(a,b,m.fx); return; }
-  if((b.x-a.x)*a.facing < -10 || Math.abs(b.x-a.x) > m.range) return;
+  if((b.x-a.x)*a.facing < -10*(W/1000) || Math.abs(b.x-a.x) > m.range*(W/1000)) return;
   b.hp = Math.max(0, b.hp - m.dmg);
   b.state='hurt'; b.t=0; b.move=null;
   b.vx += a.facing * m.knock * 14;
@@ -548,6 +556,11 @@ function landHit(a, b){
   if(b.hp<=0) finish(a);
 }
 function finish(w){
+  if(NET.role==='guest'){
+    running = false;
+    NET.pendingWin = (w.side==='p1') ? 1 : 2;
+    return;
+  }
   running = false; winner = (w.side==='p1') ? 1 : 2;
   showResult(winner);
 }
@@ -668,8 +681,8 @@ function updateSpray(dt){
 
 document.getElementById('againBtn').onclick = ()=>{
   const a=f1.charId, b=f2.charId;
-  if(NET.role==='host') publish('restart',{p1:a,p2:b});
   beginBattle(NET.role, a, b);
+  if(NET.role==='host') publish('restart',{p1:a,p2:b,init:packState()});
 };
 document.getElementById('menuBtn').onclick = backToMenu;
 document.getElementById('backBtn').onclick = backToMenu;
@@ -715,12 +728,12 @@ function update(dt, now){
     } else {
       inp.acts.forEach(k=>doAttack(f, other, k));
       if(f.state==='idle'){
-        f.x += inp.x * f.speed * dt;
+        f.x += inp.x * f.speed * dt * (W/1000);
         f.moving = Math.abs(inp.x) > 0.15;
       }
     }
 
-    f.x += f.vx * dt * 0.06;
+    f.x += f.vx * dt * 0.06 * (W/1000);
     f.vx *= Math.pow(0.86, dt/16);
     f.x = Math.max(CHAR_W*0.45, Math.min(W-CHAR_W*0.45, f.x));
 
@@ -740,7 +753,7 @@ function update(dt, now){
   updateHitFx(dt);
   shake *= Math.pow(0.85, dt/16); flash *= Math.pow(0.86, dt/16);
   justPressed.clear();
-  if(NET.role==='host') NET.netIn = { x:NET.netIn.x, acts:[] };
+  if(NET.role!=='local') NET.netIn = { x:NET.netIn.x, acts:[] };
 }
 
 const PLACEHOLDER = {
@@ -899,18 +912,19 @@ function updateHud(){
 function inputFor(i){
   if(NET.role==='local') return readInput(i===0?'p1':'p2');
   if(NET.role==='host') return i===0 ? readInput('p1') : NET.netIn;
-  return {x:0,acts:[]};
+  if(i!==NET.selfIdx) return NET.netIn;
+  const inp = readInput('p1');
+  NET.lastX = inp.x;
+  if(inp.acts.length) NET.pendingActs.push(...inp.acts);
+  return inp;
 }
 function loop(now){
   if(!inGame) return;
   const dt = Math.min(48, now-lastT); lastT = now;
   syncOrientationUI();
   if(NET.role==='guest'){
+    if(running) update(dt, now);
     pumpGuest(dt);
-    if(NET.client && NET.started){
-      NET.joinT += dt;
-      if(NET.joinT>1200){ NET.joinT=0; showLobbyStatus('等待主机状态… 若长时间无响应请检查房间号'); }
-    }
   } else {
     if(running) update(dt, now);
     if(NET.role==='host') pumpHost(dt);
@@ -931,7 +945,7 @@ function disconnectNet(){
   if(NET.connTimer){ clearTimeout(NET.connTimer); NET.connTimer=null; }
   if(NET.client){ try{ NET.client.end(true); }catch(e){} NET.client=null; }
   NET.base=''; NET.joined=false; NET.started=false; NET.peerPick=null;
-  NET.pendingActs=[]; NET.netIn={x:0,acts:[]};
+  NET.pendingActs=[]; NET.netIn={x:0,acts:[]}; NET.pendingWin=0;
 }
 function mqttReady(){
   return typeof mqtt !== 'undefined' && mqtt.connect;
@@ -952,7 +966,7 @@ function connect(role, room){
   }, 6000);
   cli.on('connect', ()=>{
     clearTimeout(NET.connTimer);
-    const subs = role==='host' ? ['join','input'] : ['welcome','start','state','restart'];
+    const subs = role==='host' ? ['join','pred'] : ['welcome','start','state','restart'];
     subs.forEach(x=>cli.subscribe(NET.base+'/'+x, {qos:0}));
     if(role==='host'){
       showLobbyStatus('房间 '+room+' 已创建 · 等待对方输入同一房间号点「加入房间」');
@@ -975,7 +989,7 @@ function connect(role, room){
           showLobbyStatus('对方已加入（' + BY_ID[NET.peerPick].name + '）· 可以点「开始对战」');
           document.getElementById('lobbyStart').style.display='block';
         }
-      } else if(sub==='input'){
+      } else if(sub==='pred'){
         NET.netIn = { x: Number(m.x)||0, acts: (m.acts||[]).concat(NET.netIn.acts) };
       }
     } else {
@@ -987,40 +1001,56 @@ function connect(role, room){
       } else if(sub==='start'){
         NET.started = true;
         beginBattle('guest', m.p1, m.p2);
+        if(m.init) applyState(m.init, true);
       } else if(sub==='restart'){
         beginBattle('guest', m.p1, m.p2);
+        if(m.init) applyState(m.init, true);
       } else if(sub==='state'){
         applyState(m);
       }
     }
   });
 }
-function applyState(s){
+function nx(v){ return +(v/W).toFixed(4); }
+function rx(v){ return v*W; }
+function ny(v){ return +(v/H).toFixed(4); }
+function ry(v){ return v*H; }
+function applyState(s, force){
   if(!f1 || !f2 || !s.a || !s.b) return;
+  const la = packF(f1), lb = packF(f2);
+  const dx = (Math.abs(la[0]-s.a[0]) + Math.abs(lb[0]-s.b[0])) * W;
+  const dhp = Math.abs(la[1]-s.a[1]) + Math.abs(lb[1]-s.b[1]);
+  const agree = !force && (s.win||0)===winner && dhp===0 && dx < Math.max(24,W*0.035)
+                && s.a[5]===la[5] && s.b[5]===lb[5] && NET.pendingWin===0;
+  if(NET.role==='guest' && agree){
+    NET.netIn = { x:NET.netIn.x, acts:[] };
+    return;
+  }
   const q = (f, a)=>{
-    f.x=a[0]; f.hp=a[1]; f.viewFrame=a[2]; f.facing=a[3]; f.stun=a[4];
+    f.x=rx(a[0]); f.hp=a[1]; f.viewFrame=a[2]; f.facing=a[3]; f.stun=a[4];
     f.state=a[5]; f.t=a[6]; f.move=a[7]?BY_ID[f.charId].moves[a[7]]:null;
     f.moving=!!a[8]; f.frameIdx=a[9];
     (a[10]||[]).forEach((v,i)=>f.cd[MOVE_ORDER[i]]=v);
   };
   q(f1,s.a); q(f2,s.b);
-  chessPieces = (s.ch||[]).map(p=>({x:p[0],y:p[1],r:p[2],rot:p[3],face:p[4],red:!!p[5],
+  chessPieces = (s.ch||[]).map(p=>({x:rx(p[0]),y:ry(p[1]),r:ry(p[2]),rot:p[3],face:p[4],red:!!p[5],
     landed:!!p[6],landT:p[7],vx:0,vy:0,vr:0,hit:false,ownerSide:'p1'}));
-  hitFx = (s.hx||[]).map(p=>({x:p[0],y:p[1],t:p[2],r:p[3],kind:p[4],seed:p[5],life:SPRAY_CFG.life}));
+  hitFx = (s.hx||[]).map(p=>({x:rx(p[0]),y:ry(p[1]),t:p[2],r:ry(p[3]),kind:p[4],seed:p[5],life:SPRAY_CFG.life}));
   shake = s.sh||0; flash = s.fl||0;
   winner = s.win||0;
+  NET.pendingWin = 0;
   running = winner===0;
   if(winner) showResult(winner);
   else document.getElementById('result').style.display='none';
 }
 function packF(f){
-  return [f.x|0, Math.round(f.hp), frameOf(f), f.facing, f.stun|0, f.state, f.t|0,
+  return [nx(f.x), Math.round(f.hp), frameOf(f), f.facing, f.stun|0, f.state, f.t|0,
     f.move?f.move.key:'', f.moving?1:0, f.frameIdx, MOVE_ORDER.map(k=>f.cd[k]|0)];
 }
 function packState(){
   return { a:packF(f1), b:packF(f2),
-    ch:chessPieces.map(p=>[p.x|0,p.y|0,p.r|0,p.rot,p.face,p.red?1:0,p.landed?1:0,p.landT|0]),
-    hx:hitFx.map(p=>[p.x|0,p.y|0,p.t|0,p.r,p.kind,p.seed]),
+    ch:chessPieces.map(p=>[nx(p.x),ny(p.y),ny(p.r),+p.rot.toFixed(3),p.face,p.red?1:0,p.landed?1:0,p.landT|0]),
+    hx:hitFx.map(p=>[nx(p.x),ny(p.y),p.t|0,ny(p.r),p.kind,+p.seed.toFixed(3)]),
     sh:shake, fl:flash, win:winner };
 }
 function pumpHost(dt){
@@ -1028,14 +1058,11 @@ function pumpHost(dt){
   if(NET.stateT>=33){ NET.stateT=0; publish('state', packState()); }
 }
 function pumpGuest(dt){
-  const inp = readInput('p1');
-  if(inp.acts.length) NET.pendingActs.push(...inp.acts);
-  NET.lastX = inp.x;
-  justPressed.clear();
   NET.stateT += dt;
   if(NET.stateT>=40){
     NET.stateT=0;
-    publish('input', {x:NET.lastX, acts:NET.pendingActs.splice(0)});
+    const sum = packState();
+    publish('pred', { x:NET.lastX, acts:NET.pendingActs.splice(0), sum:{ a:sum.a, b:sum.b, win:sum.win } });
   }
 }
 sel.l = ROSTER[0].id;
@@ -1078,8 +1105,8 @@ document.getElementById('joinBtn').onclick = ()=>lobbyConnect('guest');
 document.getElementById('lobbyStart').onclick = ()=>{
   if(!NET.peerPick){ showLobbyStatus('还没有人加入房间'); return; }
   NET.started = true;
-  publish('start', {p1:NET.pick, p2:NET.peerPick});
   beginBattle('host', NET.pick, NET.peerPick);
+  publish('start', {p1:NET.pick, p2:NET.peerPick, init:packState()});
 };
 
 </script>

@@ -121,7 +121,7 @@
 
   <div id="menu">
     <h1>班 级 格 斗</h1>
-    <div class="sub">LOCAL 2P · 联机对战 · 各自运行 v7 · 角色可重复选</div>
+    <div class="sub">LOCAL 2P · 联机对战 · 意图同步 v8 · 角色可重复选</div>
     <div class="pick-row">
       <div class="pick-col p1"><h2>我方 / 1P</h2><div class="cards" id="cards1"></div></div>
       <div class="pick-col p2"><h2>对方 / 2P</h2><div class="cards" id="cards2"></div></div>
@@ -184,7 +184,7 @@
 let f1=null, f2=null, inGame=false, running=false, shake=0, flash=0, lastT=0, winner=0;
 const VIEW = { mirror:false, x(v){ return this.mirror ? W-v : v; }, face(v){ return this.mirror ? -v : v; } };
 const NET = { role:'local', selfIdx:0, client:null, base:'', room:'', pick:null, peerPick:null,
-  remote:{tx:null,acts:[]}, lastX:0, cmdT:0, joinT:0, joined:false, started:false,
+  remote:{tx:null,txAt:0,acts:[]}, lastX:0, cmdT:0, sentMove:false, joinT:0, joined:false, started:false,
   timer:null, connTimer:null, overWin:0, overAt:0 };
 let chessPieces = [];
 let hitFx = [];
@@ -522,7 +522,7 @@ function beginBattle(role, id1, id2){
   document.getElementById('backBtn').style.display='block';
   inGame = true;
   NET.role = role; NET.selfIdx = (role==='guest') ? 1 : 0; VIEW.mirror = NET.selfIdx===1;
-  winner = 0; NET.remote = {tx:null,acts:[]}; NET.lastX=0; NET.cmdT=0;
+  winner = 0; NET.remote = {tx:null,txAt:0,acts:[]}; NET.lastX=0; NET.cmdT=0; NET.sentMove=false;
   NET.overWin=0; NET.overAt=0;
   document.getElementById('lobby').style.display='none';
   tryLockLandscape();
@@ -937,12 +937,15 @@ function inputFor(i){
   const f = i===0?f1:f2, r = NET.remote;
   let x = 0;
   if(r.tx!==null){
-    const d = r.tx - f.x;
-    if(Math.abs(d) > W*0.012) x = d>0 ? 1 : -1;
-    else r.tx = null;
+    if(performance.now()-r.txAt > 300){ r.tx=null; }
+    else {
+      const d = r.tx - f.x;
+      if(Math.abs(d) > W*0.012) x = d>0 ? 1 : -1;
+      else r.tx = null;
+    }
   }
   let acts = [];
-  if(f.state==='idle' && r.acts.length) acts = [r.acts.shift()];
+  if(f.state==='idle' && f.stun<=0 && r.acts.length && canAct(f, r.acts[0])) acts = [r.acts.shift()];
   return {x, y:0, acts};
 }
 function pumpCmd(dt){
@@ -950,10 +953,14 @@ function pumpCmd(dt){
   if(NET.cmdT < 110) return;
   NET.cmdT = 0;
   const d = NET.lastX;
-  if(Math.abs(d) <= 0.15) return;
+  if(Math.abs(d) <= 0.15){
+    if(NET.sentMove){ NET.sentMove=false; publish('cmd', {t:'stop'}); }
+    return;
+  }
+  NET.sentMove = true;
   const me = NET.selfIdx===0?f1:f2;
-  const t = Math.max(0, Math.min(W, me.x + d*W*0.13));
-  publish('cmd', {t:'move', x:nx(t)});
+  const dir = d>0 ? 1 : -1;
+  publish('cmd', {t:'move', x:nx(me.x), d:dir});
 }
 function loop(now){
   if(!inGame) return;
@@ -977,7 +984,7 @@ function disconnectNet(){
   if(NET.connTimer){ clearTimeout(NET.connTimer); NET.connTimer=null; }
   if(NET.client){ try{ NET.client.end(true); }catch(e){} NET.client=null; }
   NET.base=''; NET.joined=false; NET.started=false; NET.peerPick=null;
-  NET.remote={tx:null,acts:[]}; NET.lastX=0; NET.cmdT=0; NET.overWin=0; NET.overAt=0;
+  NET.remote={tx:null,txAt:0,acts:[]}; NET.lastX=0; NET.cmdT=0; NET.sentMove=false; NET.overWin=0; NET.overAt=0;
 }
 function mqttReady(){
   return typeof mqtt !== 'undefined' && mqtt.connect;
@@ -1047,13 +1054,28 @@ function connect(role, room){
 }
 function nx(v){ return +(v/W).toFixed(4); }
 function rx(v){ return v*W; }
+function remoteFighter(){
+  return NET.selfIdx===0 ? f2 : f1;
+}
+function canAct(f,k){
+  return f && inGame && running && f.state==='idle' && f.stun<=0 && f.cd[k]<=0;
+}
 function onCmd(m){
-  const r = NET.remote;
-  if(m.t==='move' && typeof m.x==='number') r.tx = rx(m.x);
+  const r = NET.remote, f = remoteFighter();
+  if(!inGame || !f) return;
+  if(m.t==='stop'){ r.tx=null; r.acts.length=0; return; }
+  if(m.t==='move' && typeof m.x==='number'){
+    const d = Number(m.d)||0;
+    const far = rx(m.x) + d*W*0.05;
+    r.tx = Math.max(f.x-W*0.12, Math.min(f.x+W*0.12, far));
+    r.txAt = performance.now();
+  }
   if(m.t==='act'){
-    if(m.acts) r.acts.push(...m.acts);
-    const f = NET.selfIdx===0 ? f2 : f1;
-    if(f && typeof m.x==='number' && Math.abs(f.x-rx(m.x)) > W*0.14) f.x = rx(m.x);
+    if(typeof m.x==='number' && Math.abs(f.x-rx(m.x)) > W*0.25) f.x = rx(m.x);
+    (m.acts||[]).forEach(k=>{
+      if(canAct(f,k)) doAttack(f, f===f1?f2:f1, k);
+      else if(MOVE_ORDER.includes(k)) r.acts.push(k);
+    });
   }
 }
 sel.l = ROSTER[0].id;

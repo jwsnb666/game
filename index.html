@@ -10,7 +10,7 @@
   html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:#0d1020; color:#eef2ff;
     font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
   button { font-family:inherit; color:inherit; border:none; background:none; cursor:pointer; }
-  #app { position:relative; width:100%; height:100%; }
+  #app { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:100%; height:100%; }
 
   #menu { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center;
     padding:24px 16px; overflow-y:auto;
@@ -36,6 +36,22 @@
   .card .tt { font-size:10px; color:#8b93b8; padding:0 2px 7px; }
   #startBtn { margin-top:8px; padding:13px 52px; border-radius:999px; font-size:16px; font-weight:800; letter-spacing:3px;
     background:linear-gradient(90deg,#ffb347,#ff6b8b); box-shadow:0 8px 24px rgba(255,107,139,.35); }
+  #netBtn { margin-top:12px; padding:11px 40px; border-radius:999px; font-size:14px; font-weight:800; letter-spacing:2px;
+    background:rgba(120,180,255,.16); border:1px solid rgba(120,200,255,.5); color:#bfe6ff; }
+  #lobby { position:absolute; inset:0; display:none; flex-direction:column; align-items:center; padding:24px 16px;
+    overflow-y:auto; background:radial-gradient(ellipse at 50% 0%, #173a4a 0%, #121d30 60%, #0a0c18 100%); }
+  #lobby h1 { margin:6px 0 2px; font-size:24px; letter-spacing:4px; color:#8ee9ff; }
+  #lobby .pick-col { max-width:420px; width:100%; margin:12px 0; }
+  #roomInput { width:100%; max-width:320px; padding:12px 14px; border-radius:12px; font-size:16px; text-align:center;
+    letter-spacing:3px; background:#111a30; border:1px solid rgba(255,255,255,.25); color:#fff; outline:none; }
+  .lrow { display:flex; gap:12px; margin:14px 0; flex-wrap:wrap; justify-content:center; }
+  .lrow button { padding:11px 22px; border-radius:999px; font-size:13px; font-weight:700;
+    background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.25); }
+  .lrow button.main { background:linear-gradient(90deg,#4dc9ff,#6a8bff); border:none; color:#071426; }
+  #lobbyStatus { font-size:12px; color:#ffd98a; line-height:1.9; text-align:center; max-width:480px;
+    min-height:44px; margin:4px 0; }
+  #lobbyStart { padding:12px 34px; border-radius:999px; font-size:15px; font-weight:800; letter-spacing:2px;
+    background:linear-gradient(90deg,#ffb347,#ff6b8b); display:none; }
   .hint { font-size:11px; color:#7b83a8; line-height:1.9; text-align:center; max-width:700px; margin-top:14px; }
 
   #game { position:absolute; inset:0; display:none; }
@@ -109,11 +125,27 @@
       <div class="pick-col p2"><h2>对方 / 2P</h2><div class="cards" id="cards2"></div></div>
     </div>
     <button id="startBtn">开 始 对 战</button>
+    <button id="netBtn">联 机 对 战</button>
     <div class="hint">
       电脑：1P 用 <b>WASD</b> 移动 + <b>J K L U I</b> 出招；2P 用 <b>方向键</b> + <b>1 2 3 4 5</b>（或小键盘1-5）出招<br>
       手机：左下摇杆控 1P、右下摇杆控 2P，各自旁边 5 个按钮出招（支持双指同时操作）<br>
       右上角可手动切换「手机/电脑」布局，方便在电脑上调试摇杆
     </div>
+  </div>
+
+
+  <div id="lobby">
+    <h1>联 机 对 战</h1>
+    <div class="sub">MQTT · 创建者为主机负责判定 · 加入者只负责显示</div>
+    <div class="pick-col p1"><h2>我方</h2><div class="cards" id="cardsL"></div></div>
+    <input id="roomInput" maxlength="16" placeholder="输入房间号" autocomplete="off">
+    <div class="lrow">
+      <button id="createBtn" class="main">创建房间</button>
+      <button id="joinBtn">加入房间</button>
+    </div>
+    <div id="lobbyStatus">房间号只支持字母和数字，双方填一样的就能连上</div>
+    <button id="lobbyStart">开始对战（主机）</button>
+    <div class="lrow"><button id="lobbyBack">← 返回主菜单</button></div>
   </div>
 
   <div id="game">
@@ -142,10 +174,14 @@
   <button id="backBtn">← 选人</button>
 </div>
 
+<script src="https://unpkg.com/mqtt@5.10.2/dist/mqtt.min.js"></script>
 <script>
 'use strict';
 
-let f1=null, f2=null, inGame=false, running=false, shake=0, flash=0, lastT=0;
+let f1=null, f2=null, inGame=false, running=false, shake=0, flash=0, lastT=0, winner=0;
+const VIEW = { mirror:false, x(v){ return this.mirror ? W-v : v; }, face(v){ return this.mirror ? -v : v; } };
+const NET = { role:'local', selfIdx:0, client:null, base:'', room:'', pick:null, peerPick:null,
+  netIn:{x:0,acts:[]}, pendingActs:[], lastX:0, stateT:0, joinT:0, joined:false, started:false, timer:null, connTimer:null };
 let chessPieces = [];
 let hitFx = [];
 let fxT = 0;
@@ -211,7 +247,7 @@ function allFrames(c){
 let missingSet = new Set();
 ROSTER.forEach(c=>{
   c.imgs = {};
-  const folder = c.assetId || c.id;
+  const folder = c.id;
   allFrames(c).forEach(fn=>{
     const img = new Image();
     c.imgs[fn] = undefined;
@@ -235,21 +271,45 @@ function showMissing(){
   el.textContent = '占位模式 · 缺图也能打：' + parts.join(' ｜ ') + ' · 拍好丢进 assets/<id>/ 自动替换';
 }
 
+const MQTT_URL = 'wss://broker.emqx.io:8084/mqtt';
+const NS = 'yuanbao-classfight-v1';
 const isTouchDevice = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
 let mode = isTouchDevice ? 'touch' : 'key';
 const layoutBtn = document.getElementById('layoutBtn');
+function applyStage(){
+  const app = document.getElementById('app');
+  if(mode!=='touch'){
+    app.style.width='100%'; app.style.height='100%';
+    app.style.transform='translate(-50%,-50%)';
+  } else {
+    const w = innerWidth, h = innerHeight;
+    if(w > h){
+      const ang = (screen.orientation && screen.orientation.angle) || 0;
+      const rot = (ang===270 || ang===-90) ? -90 : 90;
+      app.style.width = h+'px'; app.style.height = w+'px';
+      app.style.transform = 'translate(-50%,-50%) rotate('+rot+'deg)';
+    } else {
+      app.style.width = w+'px'; app.style.height = h+'px';
+      app.style.transform = 'translate(-50%,-50%)';
+    }
+  }
+}
 function applyMode(){
+  applyStage();
   document.getElementById('touch').style.display = (mode==='touch' && inGame) ? 'block' : 'none';
   document.getElementById('keyhud').style.display = (mode==='key' && inGame) ? 'flex' : 'none';
+  const two = NET.role==='local';
+  document.getElementById('stick2').style.display = two ? 'block' : 'none';
+  document.getElementById('pad2').style.display  = two ? 'grid' : 'none';
   layoutBtn.textContent = '布局：' + (mode==='touch'?'手机':'电脑') + (isTouchDevice?' (自动)':'');
-  document.getElementById('rotate').style.display =
-    (mode==='touch' && inGame && innerHeight > innerWidth*1.15) ? 'flex' : 'none';
+  document.getElementById('rotate').style.display = 'none';
 }
 layoutBtn.onclick = ()=>{
   mode = (mode==='touch') ? 'key' : 'touch';
   layoutBtn.textContent = '布局：' + (mode==='touch'?'手机':'电脑') + ' (手动)';
-  applyMode();
+  applyMode(); resize();
 };
+addEventListener('orientationchange', ()=>{ applyStage(); resize(); });
 
 let sel = { p1:ROSTER[0].id, p2:ROSTER[0].id };
 function cardHTML(c, side){
@@ -343,12 +403,13 @@ function readInput(side){
   return { x, y, acts };
 }
 
-function renderKeyHud(f1,f2){
+function renderKeyHud(){
   const el = document.getElementById('keyhud');
-  el.innerHTML = ['p1','p2'].map(s=>{
-    const f = s==='p1'?f1:f2, c = BY_ID[f.charId];
+  const list = NET.role==='local' ? [['p1',f1],['p2',f2]] : [['p1', NET.selfIdx===0?f1:f2]];
+  el.innerHTML = list.map(([s,f])=>{
+    const c = BY_ID[f.charId], caps = NET.role==='local' ? KEYCAP[s] : KEYCAP.p1;
     return '<div class="keyside">'+MOVE_ORDER.map((k,i)=>
-      '<div class="keycap" data-s="'+s+'" data-k="'+k+'"><b>'+KEYCAP[s][i]+'</b><span>'+c.moves[k].name+'</span><div class="cd"></div></div>'
+      '<div class="keycap" data-s="'+s+'" data-k="'+k+'"><b>'+caps[i]+'</b><span>'+c.moves[k].name+'</span><div class="cd"></div></div>'
     ).join('')+'</div>';
   }).join('');
 }
@@ -357,7 +418,8 @@ const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
 let W=0,H=0,DPR=1,GROUND=0,CHAR_W=0,CHAR_H=0;
 function resize(){
   DPR = Math.min(devicePixelRatio||1, 2);
-  W = innerWidth; H = innerHeight;
+  W = document.getElementById('app').clientWidth || innerWidth;
+  H = document.getElementById('app').clientHeight || innerHeight;
   cv.width = W*DPR; cv.height = H*DPR;
   ctx.setTransform(DPR,0,0,DPR,0,0);
   GROUND = H*0.80; CHAR_H = Math.min(H*0.38, 260); CHAR_W = CHAR_H*0.78;
@@ -403,18 +465,24 @@ const ATK_DUR = f => {
   return (BY_ID[f.charId].imgs['ult_charge'] && f.move && f.move.key==='ult' ? 550 : 390);
 };
 
-function startMatch(id1, id2){
+function startMatch(id1,id2){ beginBattle('local',id1,id2); }
+function beginBattle(role, id1, id2){
   document.getElementById('menu').style.display='none';
   document.getElementById('game').style.display='block';
   document.getElementById('result').style.display='none';
   document.getElementById('backBtn').style.display='block';
   inGame = true;
+  NET.role = role; NET.selfIdx = (role==='guest') ? 1 : 0; VIEW.mirror = NET.selfIdx===1;
+  winner = 0; NET.netIn = {x:0,acts:[]}; NET.pendingActs=[]; NET.stateT=0;
+  document.getElementById('lobby').style.display='none';
+  document.getElementById('againBtn').style.display='block';
   f1 = makeFighter(id1,'p1'); f2 = makeFighter(id2,'p2');
   f1.x = W*0.30; f2.x = W*0.70;
-  initPad('pad1','p1',BY_ID[id1]); initPad('pad2','p2',BY_ID[id2]);
-  renderKeyHud(f1,f2);
-  document.getElementById('n1').textContent = BY_ID[id1].name;
-  document.getElementById('n2').textContent = BY_ID[id2].name;
+  initPad('pad1','p1',BY_ID[NET.selfIdx===0?id1:id2]); initPad('pad2','p2',BY_ID[id2]);
+  renderKeyHud();
+  const my = NET.selfIdx===0?f1:f2, foe = NET.selfIdx===0?f2:f1;
+  document.getElementById('n1').textContent = '我方 · ' + BY_ID[my.charId].name;
+  document.getElementById('n2').textContent = '敌方 · ' + BY_ID[foe.charId].name;
   shake=0; flash=0; chessPieces=[]; hitFx=[]; fxT=0; running=true; applyMode(); showMissing();
   lastT = performance.now(); requestAnimationFrame(loop);
 }
@@ -438,10 +506,17 @@ function landHit(a, b){
   if(m.fx==='butt') spawnHit(b,'butt');
   if(b.hp<=0) finish(a);
 }
-function finish(winner){
-  running = false;
-  document.getElementById('resTitle').textContent = BY_ID[winner.charId].name + ' 获胜！';
-  document.getElementById('resSub').textContent = (winner.side==='p1'?'我方':'对方') + ' · ' + winner.hp + ' HP 剩余';
+function finish(w){
+  running = false; winner = (w.side==='p1') ? 1 : 2;
+  showResult(winner);
+}
+function showResult(w){
+  if(!w) return;
+  const mine = (w-1)===NET.selfIdx;
+  const who = w===1?f1:f2;
+  document.getElementById('resTitle').textContent = (mine?'我方':'敌方') + ' 获胜！';
+  document.getElementById('resSub').textContent = BY_ID[who.charId].name + ' · ' + Math.round(who.hp) + ' HP 剩余';
+  document.getElementById('againBtn').style.display = (NET.role==='guest') ? 'none' : 'block';
   document.getElementById('result').style.display='flex';
 }
 
@@ -549,23 +624,29 @@ function updateSpray(dt){
   });
 }
 
-document.getElementById('againBtn').onclick = ()=>startMatch(f1.charId, f2.charId);
+document.getElementById('againBtn').onclick = ()=>{
+  const a=f1.charId, b=f2.charId;
+  if(NET.role==='host') publish('restart',{p1:a,p2:b});
+  beginBattle(NET.role, a, b);
+};
 document.getElementById('menuBtn').onclick = backToMenu;
 document.getElementById('backBtn').onclick = backToMenu;
 function backToMenu(){
-  running=false; inGame=false; chessPieces=[]; hitFx=[];
+  running=false; inGame=false; chessPieces=[]; hitFx=[]; disconnectNet();
   document.getElementById('game').style.display='none';
   document.getElementById('menu').style.display='flex';
   document.getElementById('backBtn').style.display='none';
   document.getElementById('result').style.display='none';
-  renderCards(); applyMode();
+  document.getElementById('lobby').style.display='none';
+  NET.role='local'; NET.selfIdx=0; VIEW.mirror=false;
+  renderCards(); applyMode(); resize();
 }
 
 function update(dt, now){
   fxT += dt;
   [f1,f2].forEach((f,i)=>{
     const other = i===0?f2:f1;
-    const inp = readInput(f.side);
+    const inp = inputFor(i);
 
     MOVE_ORDER.forEach(k=> f.cd[k] = Math.max(0, f.cd[k]-dt));
 
@@ -617,6 +698,7 @@ function update(dt, now){
   updateHitFx(dt);
   shake *= Math.pow(0.85, dt/16); flash *= Math.pow(0.86, dt/16);
   justPressed.clear();
+  if(NET.role==='host') NET.netIn = { x:NET.netIn.x, acts:[] };
 }
 
 const PLACEHOLDER = {
@@ -625,17 +707,17 @@ const PLACEHOLDER = {
   'skill_1':'#a06bff','skill_2':'#c46bff','skill_3':'#e46bff','ult_hit':'#ff4d4d','ult_charge':'#ffe66d'
 };
 function drawFighter(f){
-  const c = BY_ID[f.charId], fn = frameOf(f), img = c.imgs[fn];
+  const c = BY_ID[f.charId], fn = f.viewFrame || frameOf(f), img = c.imgs[fn];
   const bodyH = CHAR_H*0.78;
   ctx.save();
-  ctx.translate(f.x, GROUND);
-  const flip = f.facing===-1;
+  ctx.translate(VIEW.x(f.x), GROUND);
+  const flip = VIEW.face(f.facing)===-1;
 
   const faceRight = c.imgFacesRight ?? DEFAULT_FACES_RIGHT;
   const mirrored = (flip === !!faceRight);
   if(mirrored) ctx.scale(-1,1);
 
-  if(f.state==='hurt') ctx.rotate(-0.06*f.facing);
+  if(f.state==='hurt') ctx.rotate(-0.06*VIEW.face(f.facing));
 
   if(img instanceof Image){
     const s = Math.min(CHAR_W/img.width, CHAR_H/img.height);
@@ -664,17 +746,18 @@ function drawFighter(f){
     ctx.globalAlpha=1;
   }
 
-  ctx.globalAlpha=.45; ctx.fillStyle = f.side==='p1' ? '#52d6ff' : '#ff8a6b';
+  const shownMine = (NET.selfIdx===0 && f.side==='p1') || (NET.selfIdx===1 && f.side==='p2');
+  ctx.globalAlpha=.45; ctx.fillStyle = shownMine ? '#52d6ff' : '#ff8a6b';
   ctx.beginPath(); ctx.ellipse(0, 0, CHAR_W*0.38, 7, 0, 0, Math.PI*2); ctx.fill();
   ctx.restore();
 
   ctx.save();
-  ctx.fillStyle = f.side==='p1' ? '#52d6ff' : '#ff8a6b';
+  ctx.fillStyle = shownMine ? '#52d6ff' : '#ff8a6b';
   ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText(c.name, f.x, GROUND-CHAR_H-14);
+  ctx.fillText(c.name, VIEW.x(f.x), GROUND-CHAR_H-14);
   if(f.stun>0){
     ctx.fillStyle='#fff'; ctx.font='bold 12px sans-serif';
-    ctx.fillText('✦ 眩晕', f.x, GROUND-CHAR_H-30);
+    ctx.fillText('✦ 眩晕', VIEW.x(f.x), GROUND-CHAR_H-30);
   }
   ctx.restore();
 }
@@ -682,7 +765,7 @@ function drawFighter(f){
 function drawChess(){
   for(const p of chessPieces){
     ctx.save();
-    ctx.translate(p.x, p.y);
+    ctx.translate(VIEW.x(p.x), p.y);
     if(p.landed){
       ctx.globalAlpha = Math.max(0, 1 - p.landT/520) * .85;
       ctx.scale(1, .55);
@@ -705,7 +788,7 @@ function drawChess(){
 function drawHitFx(){
   for(const p of hitFx){
     const k = p.t/p.life, r = p.r*(0.35+k*1.9), a = 1-k;
-    ctx.save(); ctx.translate(p.x, p.y);
+    ctx.save(); ctx.translate(VIEW.x(p.x), p.y);
     ctx.globalAlpha = a;
     ctx.strokeStyle = p.kind==='butt' ? '#ffd166' : '#ffb347';
     ctx.lineWidth = Math.max(1.5, p.r*.22*(1-k));
@@ -752,10 +835,13 @@ function draw(){
   if(flash>0.01){ ctx.fillStyle='rgba(255,255,255,'+flash+')'; ctx.fillRect(0,0,W,H); }
 }
 function updateHud(){
-  document.getElementById('hp1').style.width = (f1.hp/f1.maxhp*100)+'%';
-  document.getElementById('hp2').style.width = (f2.hp/f2.maxhp*100)+'%';
-  ['p1','p2'].forEach(s=>{
-    const f = s==='p1'?f1:f2, c = BY_ID[f.charId];
+  if(!f1 || !f2) return;
+  const my = NET.selfIdx===0?f1:f2, foe = NET.selfIdx===0?f2:f1;
+  document.getElementById('hp1').style.width = (my.hp/my.maxhp*100)+'%';
+  document.getElementById('hp2').style.width = (foe.hp/foe.maxhp*100)+'%';
+  const sides = NET.role==='local' ? [['p1',f1],['p2',f2]] : [['p1',my]];
+  sides.forEach(([s,f])=>{
+    const c = BY_ID[f.charId];
     MOVE_ORDER.forEach(k=>{
       const pct = f.cd[k]/c.moves[k].cd*100;
       if(mode==='touch'){
@@ -768,13 +854,191 @@ function updateHud(){
     });
   });
 }
+function inputFor(i){
+  if(NET.role==='local') return readInput(i===0?'p1':'p2');
+  if(NET.role==='host') return i===0 ? readInput('p1') : NET.netIn;
+  return {x:0,acts:[]};
+}
 function loop(now){
   if(!inGame) return;
   const dt = Math.min(48, now-lastT); lastT = now;
-  if(running) update(dt, now);
+  if(NET.role==='guest'){
+    pumpGuest(dt);
+    if(NET.client && NET.started){
+      NET.joinT += dt;
+      if(NET.joinT>1200){ NET.joinT=0; showLobbyStatus('等待主机状态… 若长时间无响应请检查房间号'); }
+    }
+  } else {
+    if(running) update(dt, now);
+    if(NET.role==='host') pumpHost(dt);
+  }
   draw(); updateHud();
   requestAnimationFrame(loop);
 }
+
+const elLobby = document.getElementById('lobby');
+const elStatus = document.getElementById('lobbyStatus');
+function showLobbyStatus(t){ elStatus.textContent = t; }
+function cleanRoom(v){ return (v||'').replace(/[^a-zA-Z0-9]/g,'').slice(0,16); }
+function publish(sub, obj){
+  if(NET.client && NET.client.connected) NET.client.publish(NET.base+'/'+sub, JSON.stringify(obj), {qos:0});
+}
+function disconnectNet(){
+  if(NET.timer){ clearInterval(NET.timer); NET.timer=null; }
+  if(NET.connTimer){ clearTimeout(NET.connTimer); NET.connTimer=null; }
+  if(NET.client){ try{ NET.client.end(true); }catch(e){} NET.client=null; }
+  NET.base=''; NET.joined=false; NET.started=false; NET.peerPick=null;
+  NET.pendingActs=[]; NET.netIn={x:0,acts:[]};
+}
+function mqttReady(){
+  return typeof mqtt !== 'undefined' && mqtt.connect;
+}
+function connect(role, room){
+  if(!mqttReady()){ showLobbyStatus('MQTT 库没加载出来，请检查网络后刷新页面'); return; }
+  disconnectNet();
+  NET.room = room;
+  NET.base = NS+'/'+room;
+  NET.pick = sel.l;
+  const cid = 'cf_'+Math.random().toString(36).slice(2,11);
+  const cli = mqtt.connect(MQTT_URL, { clientId:cid, keepalive:30, clean:true,
+    reconnectPeriod:2000, connectTimeout:8000 });
+  NET.client = cli;
+  NET.connTimer = setTimeout(()=>{
+    if(NET.client===cli && !cli.connected)
+      showLobbyStatus('连不上 MQTT 服务器 · 检查网络或把代码顶部的 MQTT_URL 换成可访问的 broker');
+  }, 6000);
+  cli.on('connect', ()=>{
+    clearTimeout(NET.connTimer);
+    const subs = role==='host' ? ['join','input'] : ['welcome','start','state','restart'];
+    subs.forEach(x=>cli.subscribe(NET.base+'/'+x, {qos:0}));
+    if(role==='host'){
+      showLobbyStatus('房间 '+room+' 已创建 · 等待对方输入同一房间号点「加入房间」');
+    } else {
+      NET.joinT=0;
+      publish('join', {pick:NET.pick});
+      showLobbyStatus('已发出加入请求 · 等待主机回应');
+      NET.timer = setInterval(()=>{ if(!NET.joined) publish('join',{pick:NET.pick}); }, 1500);
+    }
+  });
+  cli.on('error', e=>{ showLobbyStatus('连接出错：'+(e && e.message ? e.message : '网络异常')); });
+  cli.on('message', (topic, payload)=>{
+    let m; try{ m = JSON.parse(payload.toString()); }catch(e){ return; }
+    const sub = topic.split('/').pop();
+    if(role==='host'){
+      if(sub==='join'){
+        if(!NET.peerPick){
+          NET.peerPick = BY_ID[m.pick] ? m.pick : ROSTER[0].id;
+          publish('welcome', {pick:NET.pick});
+          showLobbyStatus('对方已加入（' + BY_ID[NET.peerPick].name + '）· 可以点「开始对战」');
+          document.getElementById('lobbyStart').style.display='block';
+        }
+      } else if(sub==='input'){
+        NET.netIn = { x: Number(m.x)||0, acts: (m.acts||[]).concat(NET.netIn.acts) };
+      }
+    } else {
+      if(sub==='welcome'){
+        NET.joined = true;
+        if(NET.timer){ clearInterval(NET.timer); NET.timer=null; }
+        NET.peerPick = BY_ID[m.pick] ? m.pick : ROSTER[0].id;
+        showLobbyStatus('已连上主机 · 等主机点开始对战');
+      } else if(sub==='start'){
+        NET.started = true;
+        beginBattle('guest', m.p1, m.p2);
+      } else if(sub==='restart'){
+        beginBattle('guest', m.p1, m.p2);
+      } else if(sub==='state'){
+        applyState(m);
+      }
+    }
+  });
+}
+function applyState(s){
+  if(!f1 || !f2 || !s.a || !s.b) return;
+  const q = (f, a)=>{
+    f.x=a[0]; f.hp=a[1]; f.viewFrame=a[2]; f.facing=a[3]; f.stun=a[4];
+    f.state=a[5]; f.t=a[6]; f.move=a[7]?BY_ID[f.charId].moves[a[7]]:null;
+    f.moving=!!a[8]; f.frameIdx=a[9];
+    (a[10]||[]).forEach((v,i)=>f.cd[MOVE_ORDER[i]]=v);
+  };
+  q(f1,s.a); q(f2,s.b);
+  chessPieces = (s.ch||[]).map(p=>({x:p[0],y:p[1],r:p[2],rot:p[3],face:p[4],red:!!p[5],
+    landed:!!p[6],landT:p[7],vx:0,vy:0,vr:0,hit:false,ownerSide:'p1'}));
+  hitFx = (s.hx||[]).map(p=>({x:p[0],y:p[1],t:p[2],r:p[3],kind:p[4],seed:p[5],life:SPRAY_CFG.life}));
+  shake = s.sh||0; flash = s.fl||0;
+  winner = s.win||0;
+  running = winner===0;
+  if(winner) showResult(winner);
+  else document.getElementById('result').style.display='none';
+}
+function packF(f){
+  return [f.x|0, Math.round(f.hp), frameOf(f), f.facing, f.stun|0, f.state, f.t|0,
+    f.move?f.move.key:'', f.moving?1:0, f.frameIdx, MOVE_ORDER.map(k=>f.cd[k]|0)];
+}
+function packState(){
+  return { a:packF(f1), b:packF(f2),
+    ch:chessPieces.map(p=>[p.x|0,p.y|0,p.r|0,p.rot,p.face,p.red?1:0,p.landed?1:0,p.landT|0]),
+    hx:hitFx.map(p=>[p.x|0,p.y|0,p.t|0,p.r,p.kind,p.seed]),
+    sh:shake, fl:flash, win:winner };
+}
+function pumpHost(dt){
+  NET.stateT += dt;
+  if(NET.stateT>=33){ NET.stateT=0; publish('state', packState()); }
+}
+function pumpGuest(dt){
+  const inp = readInput('p1');
+  if(inp.acts.length) NET.pendingActs.push(...inp.acts);
+  NET.lastX = inp.x;
+  justPressed.clear();
+  NET.stateT += dt;
+  if(NET.stateT>=40){
+    NET.stateT=0;
+    publish('input', {x:NET.lastX, acts:NET.pendingActs.splice(0)});
+  }
+}
+sel.l = ROSTER[0].id;
+function renderLobbyCards(){
+  const box = document.getElementById('cardsL');
+  box.innerHTML = ROSTER.map(c=>{
+    const pic = c.imgs['portrait'];
+    const img = (pic instanceof Image) ? '<img class="pic" src="'+pic.src+'">'
+                                       : '<div class="ph">'+(c.name?c.name[0]:'?')+'</div>';
+    return '<div class="card'+(sel.l===c.id?' sel':'')+'" data-id="'+c.id+'">'+
+           img+'<div class="nm">'+c.name+'</div><div class="tt">'+c.title+'</div></div>';
+  }).join('');
+  box.querySelectorAll('.card').forEach(el=>el.onclick=()=>{
+    sel.l = el.dataset.id; renderLobbyCards();
+  });
+}
+document.getElementById('netBtn').onclick = ()=>{
+  document.getElementById('menu').style.display='none';
+  elLobby.style.display='flex';
+  document.getElementById('backBtn').style.display='none';
+  renderLobbyCards();
+  applyMode();
+};
+document.getElementById('lobbyBack').onclick = ()=>{
+  disconnectNet();
+  elLobby.style.display='none';
+  document.getElementById('menu').style.display='flex';
+  document.getElementById('lobbyStart').style.display='none';
+  showLobbyStatus('房间号只支持字母和数字，双方填一样的就能连上');
+};
+function lobbyConnect(role){
+  const room = cleanRoom(document.getElementById('roomInput').value);
+  if(!room){ showLobbyStatus('先输入房间号，只能用字母和数字'); return; }
+  document.getElementById('roomInput').value = room;
+  document.getElementById('lobbyStart').style.display='none';
+  connect(role, room);
+}
+document.getElementById('createBtn').onclick = ()=>lobbyConnect('host');
+document.getElementById('joinBtn').onclick = ()=>lobbyConnect('guest');
+document.getElementById('lobbyStart').onclick = ()=>{
+  if(!NET.peerPick){ showLobbyStatus('还没有人加入房间'); return; }
+  NET.started = true;
+  publish('start', {p1:NET.pick, p2:NET.peerPick});
+  beginBattle('host', NET.pick, NET.peerPick);
+};
+
 </script>
 </body>
 </html>

@@ -95,6 +95,8 @@
   .abtn .cd { position:absolute; left:0; right:0; bottom:0; height:0%; background:rgba(0,0,0,.7); pointer-events:none; }
   .abtn:active { background:rgba(120,140,255,.5); }
 
+  #flipBtn { position:absolute; top:10px; right:96px; z-index:20; font-size:11px; padding:6px 10px;
+    border-radius:999px; background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.2); display:none; }
   #layoutBtn { position:absolute; top:10px; right:10px; z-index:20; font-size:11px; padding:6px 10px;
     border-radius:999px; background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.2); }
   #backBtn { position:absolute; top:10px; left:10px; z-index:20; font-size:11px; padding:6px 10px;
@@ -119,7 +121,7 @@
 
   <div id="menu">
     <h1>班 级 格 斗</h1>
-    <div class="sub">LOCAL 2P · 同屏对战 · 角色可重复选</div>
+    <div class="sub">LOCAL 2P · 联机对战 · 画面90度 v4 · 角色可重复选</div>
     <div class="pick-row">
       <div class="pick-col p1"><h2>我方 / 1P</h2><div class="cards" id="cards1"></div></div>
       <div class="pick-col p2"><h2>对方 / 2P</h2><div class="cards" id="cards2"></div></div>
@@ -167,9 +169,10 @@
       <h2 id="resTitle">—</h2><p id="resSub">—</p>
       <div class="row"><button id="againBtn" class="go">再来一局</button><button id="menuBtn">返回选人</button></div>
     </div>
-    <div id="rotate">📱 建议横屏游玩<br>把手机转过来，两个人各守一边</div>
+    <div id="rotate"></div>
   </div>
 
+  <button id="flipBtn">↻ 画面方向</button>
   <button id="layoutBtn">布局：自动</button>
   <button id="backBtn">← 选人</button>
 </div>
@@ -276,23 +279,51 @@ const NS = 'yuanbao-classfight-v1';
 const isTouchDevice = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
 let mode = isTouchDevice ? 'touch' : 'key';
 const layoutBtn = document.getElementById('layoutBtn');
+const ROT = { dir:1, auto:true };
+function rotDeg(){
+  if(mode!=='touch') return 0;
+  if(innerWidth > innerHeight) return 0;
+  if(!ROT.auto) return ROT.dir*90;
+  const ang = screen.orientation && screen.orientation.angle;
+  if(ang===270 || ang===-90) return -90;
+  return 90;
+}
 function applyStage(){
   const app = document.getElementById('app');
-  if(mode!=='touch'){
+  const deg = rotDeg();
+  if(deg===0){
     app.style.width='100%'; app.style.height='100%';
     app.style.transform='translate(-50%,-50%)';
   } else {
-    const w = innerWidth, h = innerHeight;
-    if(w > h){
-      const ang = (screen.orientation && screen.orientation.angle) || 0;
-      const rot = (ang===270 || ang===-90) ? -90 : 90;
-      app.style.width = h+'px'; app.style.height = w+'px';
-      app.style.transform = 'translate(-50%,-50%) rotate('+rot+'deg)';
-    } else {
-      app.style.width = w+'px'; app.style.height = h+'px';
-      app.style.transform = 'translate(-50%,-50%)';
-    }
+    app.style.width = innerHeight+'px'; app.style.height = innerWidth+'px';
+    app.style.transform='translate(-50%,-50%) rotate('+deg+'deg)';
   }
+}
+function toVirtual(dx,dy){
+  const d = rotDeg();
+  if(d===90) return [dy,-dx];
+  if(d===-90) return [-dy,dx];
+  return [dx,dy];
+}
+function isPortraitBlock(){ return false; }
+function syncOrientationUI(){
+  const app = document.getElementById('app');
+  const deg = rotDeg();
+  const wantW = deg===0 ? innerWidth : innerHeight;
+  const wantH = deg===0 ? innerHeight : innerWidth;
+  if(app.clientWidth!==wantW || app.clientHeight!==wantH || W!==wantW || H!==wantH){
+    applyStage(); resize();
+  }
+  document.getElementById('rotate').style.display='none';
+}
+function tryLockLandscape(){
+  if(mode!=='touch' || !isTouchDevice) return;
+  const so = screen.orientation;
+  if(!so || !so.lock) return;
+  try{
+    const q = document.documentElement.requestFullscreen ? document.documentElement.requestFullscreen() : Promise.resolve();
+    Promise.resolve(q).then(()=>so.lock('landscape')).catch(()=>{});
+  }catch(e){}
 }
 function applyMode(){
   applyStage();
@@ -302,14 +333,21 @@ function applyMode(){
   document.getElementById('stick2').style.display = two ? 'block' : 'none';
   document.getElementById('pad2').style.display  = two ? 'grid' : 'none';
   layoutBtn.textContent = '布局：' + (mode==='touch'?'手机':'电脑') + (isTouchDevice?' (自动)':'');
-  document.getElementById('rotate').style.display = 'none';
+  document.getElementById('flipBtn').style.display = (mode==='touch' && innerHeight>innerWidth) ? 'block' : 'none';
+  applyStage();
 }
 layoutBtn.onclick = ()=>{
   mode = (mode==='touch') ? 'key' : 'touch';
   layoutBtn.textContent = '布局：' + (mode==='touch'?'手机':'电脑') + ' (手动)';
   applyMode(); resize();
 };
-addEventListener('orientationchange', ()=>{ applyStage(); resize(); });
+document.getElementById('flipBtn').onclick = ()=>{
+  ROT.auto=false; ROT.dir = -ROT.dir;
+  applyStage(); resize();
+};
+addEventListener('orientationchange', ()=>{ applyStage(); resize(); syncOrientationUI(); });
+addEventListener('fullscreenchange', ()=>{ resize(); syncOrientationUI(); });
+if(window.visualViewport) visualViewport.addEventListener('resize', ()=>{ resize(); syncOrientationUI(); });
 
 let sel = { p1:ROSTER[0].id, p2:ROSTER[0].id };
 function cardHTML(c, side){
@@ -354,9 +392,10 @@ function initStick(id, side){
   const el = document.getElementById(id), knob = el.querySelector('.knob');
   const st = sticks[side] = { x:0, y:0, pid:null };
   function set(dx,dy){
-    const R = 34, len = Math.hypot(dx,dy), k = len>R ? R/len : 1;
-    st.x = dx*k/R; st.y = dy*k/R;
-    knob.style.transform = 'translate('+(dx*k)+'px,'+(dy*k)+'px)';
+    const v = toVirtual(dx,dy);
+    const R = 34, len = Math.hypot(v[0],v[1]), k = len>R ? R/len : 1;
+    st.x = v[0]*k/R; st.y = v[1]*k/R;
+    knob.style.translate = (dx*k)+'px '+(dy*k)+'px';
   }
   el.addEventListener('pointerdown', e=>{
     e.preventDefault(); st.pid = e.pointerId; el.setPointerCapture(e.pointerId); move(e);
@@ -418,8 +457,9 @@ const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
 let W=0,H=0,DPR=1,GROUND=0,CHAR_W=0,CHAR_H=0;
 function resize(){
   DPR = Math.min(devicePixelRatio||1, 2);
-  W = document.getElementById('app').clientWidth || innerWidth;
-  H = document.getElementById('app').clientHeight || innerHeight;
+  applyStage();
+  const app = document.getElementById('app');
+  W = app.clientWidth || innerWidth; H = app.clientHeight || innerHeight;
   cv.width = W*DPR; cv.height = H*DPR;
   ctx.setTransform(DPR,0,0,DPR,0,0);
   GROUND = H*0.80; CHAR_H = Math.min(H*0.38, 260); CHAR_W = CHAR_H*0.78;
@@ -475,6 +515,7 @@ function beginBattle(role, id1, id2){
   NET.role = role; NET.selfIdx = (role==='guest') ? 1 : 0; VIEW.mirror = NET.selfIdx===1;
   winner = 0; NET.netIn = {x:0,acts:[]}; NET.pendingActs=[]; NET.stateT=0;
   document.getElementById('lobby').style.display='none';
+  tryLockLandscape();
   document.getElementById('againBtn').style.display='block';
   f1 = makeFighter(id1,'p1'); f2 = makeFighter(id2,'p2');
   f1.x = W*0.30; f2.x = W*0.70;
@@ -518,6 +559,7 @@ function showResult(w){
   document.getElementById('resSub').textContent = BY_ID[who.charId].name + ' · ' + Math.round(who.hp) + ' HP 剩余';
   document.getElementById('againBtn').style.display = (NET.role==='guest') ? 'none' : 'block';
   document.getElementById('result').style.display='flex';
+  applyMode();
 }
 
 const CHESS_FACE = ['帥','將','車','馬','炮','兵','卒','士','象','相','仕','俥'];
@@ -862,6 +904,7 @@ function inputFor(i){
 function loop(now){
   if(!inGame) return;
   const dt = Math.min(48, now-lastT); lastT = now;
+  syncOrientationUI();
   if(NET.role==='guest'){
     pumpGuest(dt);
     if(NET.client && NET.started){

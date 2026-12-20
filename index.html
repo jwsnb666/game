@@ -36,8 +36,10 @@
   .card .tt { font-size:10px; color:#8b93b8; padding:0 2px 7px; }
   #startBtn { margin-top:8px; padding:13px 52px; border-radius:999px; font-size:16px; font-weight:800; letter-spacing:3px;
     background:linear-gradient(90deg,#ffb347,#ff6b8b); box-shadow:0 8px 24px rgba(255,107,139,.35); }
-  #netBtn { margin-top:12px; padding:11px 40px; border-radius:999px; font-size:14px; font-weight:800; letter-spacing:2px;
+  #netBtn, #aiBtn { margin-top:12px; padding:11px 40px; border-radius:999px; font-size:14px; font-weight:800; letter-spacing:2px;
     background:rgba(120,180,255,.16); border:1px solid rgba(120,200,255,.5); color:#bfe6ff; }
+  #randBtn { margin-top:10px; padding:8px 22px; border-radius:999px; font-size:12px; font-weight:700;
+    background:rgba(255,215,110,.14); border:1px solid rgba(255,215,110,.5); color:#ffe6a8; }
   #lobby { position:absolute; inset:0; display:none; flex-direction:column; align-items:center; padding:24px 16px;
     overflow-y:auto; background:radial-gradient(ellipse at 50% 0%, #173a4a 0%, #121d30 60%, #0a0c18 100%); }
   #lobby h1 { margin:6px 0 2px; font-size:24px; letter-spacing:4px; color:#8ee9ff; }
@@ -128,19 +130,23 @@
 
   <div id="menu">
     <h1>班 级 格 斗</h1>
-    <div class="sub">LOCAL 2P · 联机对战 · 翻滚越人 v12 · 角色可重复选</div>
+    <div class="sub">LOCAL 2P · 联机对战 · 翻滚越人 v12 · 人机对战 · 三角色 · 大招霸体 · 角色可重复选</div>
     <div class="pick-row">
       <div class="pick-col p1"><h2>我方 / 1P</h2><div class="cards" id="cards1"></div></div>
       <div class="pick-col p2"><h2>对方 / 2P</h2><div class="cards" id="cards2"></div></div>
     </div>
     <button id="startBtn">开 始 对 战</button>
     <button id="netBtn">联 机 对 战</button>
+    <button id="aiBtn">人 机 对 战</button>
+    <button id="randBtn">🎲 随机挑电脑角色</button>
     <div class="hint">
       电脑：1P <b>A D</b> 移动 + <b>W</b> 跳 + <b>S</b> 蹲（长按）+ <b>X</b> 转身 + <b>J K L U I</b> 出招<br>
       电脑：2P <b>← →</b> + <b>↑</b> 跳 + <b>↓</b> 蹲 + <b>Shift</b> 转身 + <b>1 2 3 4 5</b><br>
       手机：摇杆上推跳、下推蹲，按钮区最后一颗「转身」调转方向<br>
       蹲着走会翻滚（不动则原地蹲），速度变快但扛全部伤害且不能放技能；跳跃可越过对方贴图绕后<br>
-      跳跃照片 <b>jump.png</b> · 蹲下照片 <b>crouch.png</b>，与其余帧放同一文件夹
+      跳跃照片 <b>jump.png</b> · 蹲下照片 <b>crouch.png</b>，与其余帧放同一文件夹<br>
+      人机对战：对方由电脑接管，可点「🎲 随机挑电脑角色」换人<br>
+      大招 = 霸体：1.6 秒内不掉血不被眩晕，霸体照片命名 <b>ult_charge.png</b>，大招冷却 3.2 秒
     </div>
   </div>
 
@@ -199,6 +205,7 @@ const NET = { role:'local', selfIdx:0, client:null, base:'', room:'', pick:null,
   lastCrouch:false, sentCrouch:false, jumpSeq:0, jumpPend:0, turnSeq:0, turnPend:0,
   joinT:0, joined:false, started:false,
   timer:null, connTimer:null, overWin:0, overAt:0 };
+const AI = { on:false, next:0, hold:null };
 let chessPieces = [];
 let hitFx = [];
 let fxT = 0;
@@ -222,7 +229,7 @@ function makeMoves(st, names) {
     s1:    { key:'s1',    frame:'skill_1',    name:names[1], ...mul({dmg:9,  cd:1400, range:150, knock:0.16, shake:6}) },
     s2:    { key:'s2',    frame:'skill_2',    name:names[2], ...mul({dmg:12, cd:2100, range:172, knock:0.20, shake:8}) },
     s3:    { key:'s3',    frame:'skill_3',    name:names[3], ...mul({dmg:15, cd:3000, range:196, knock:0.25, shake:10}) },
-    ult:   { key:'ult',   frame:'ult_hit',    name:names[4], ...mul({dmg:28, cd:8000, range:250, knock:0.42, shake:20}) }
+    ult:   { key:'ult',   frame:'ult_hit',    name:names[4], ...mul({dmg:28, cd:ULT_CD, range:250, knock:0.42, shake:20}) }
   };
 }
 const MOVE_ORDER = ['punch','s1','s2','s3','ult'];
@@ -234,10 +241,12 @@ const JUMP_CLEAR = 0.16;
 const CROUCH_SPEED = 1.7;
 const CROUCH_SCALE = 0.62;
 const FLASHBANG_STUN = 1900;
+const BAOTI_MS = 1600;
+const ULT_CD = BAOTI_MS * 2;
 
 const ROSTER = [
   {
-    id:'jiangwens', name:'蒋文明', title:'一号试作机', style:'balance',
+    id:'jiangwens', name:'蒋文明', title:'愤怒的普通人', style:'balance',
     imgFacesRight: DEFAULT_FACES_RIGHT,
     fx: { s3:'chess' },
     moves: makeMoves(STYLE.balance, ['出拳','技能一','技能二','技能三','大招'])
@@ -253,9 +262,14 @@ const ROSTER = [
       m.s3.fx = 'flashbang';
       m.s3.range = 9999;
       m.ult.fx = 'spray';
-      m.ult.dmg = 6; m.ult.cd = 9000;
+      m.ult.dmg = 6; m.ult.cd = ULT_CD;
       return m;
     })()
+  }
+  ,{
+    id:'lizekai', name:'李泽凯', title:'鸡蛋', style:'balance',
+    imgFacesRight: DEFAULT_FACES_RIGHT,
+    moves: makeMoves(STYLE.balance, ['出拳','技能一','技能二','技能三','大招'])
   }
 
 ];
@@ -353,7 +367,7 @@ function applyMode(){
   applyStage();
   document.getElementById('touch').style.display = (mode==='touch' && inGame) ? 'block' : 'none';
   document.getElementById('keyhud').style.display = (mode==='key' && inGame) ? 'flex' : 'none';
-  const two = NET.role==='local';
+  const two = NET.role==='local' && !AI.on;
   document.getElementById('stick2').style.display = two ? 'block' : 'none';
   document.getElementById('pad2').style.display  = two ? 'grid' : 'none';
   layoutBtn.textContent = '布局：' + (mode==='touch'?'手机':'电脑') + (isTouchDevice?' (自动)':'');
@@ -394,7 +408,9 @@ function renderCards(){
   });
 }
 renderCards();
-document.getElementById('startBtn').onclick = ()=>startMatch(sel.p1, sel.p2);
+document.getElementById('startBtn').onclick = ()=>{ AI.on=false; startMatch(sel.p1, sel.p2); };
+document.getElementById('aiBtn').onclick = ()=>{ AI.on=true; beginBattle('local', sel.p1, sel.p2); };
+document.getElementById('randBtn').onclick = ()=>{ sel.p2 = ROSTER[Math.floor(Math.random()*ROSTER.length)].id; renderCards(); };
 
 const KEYMAP = {
   p1: { up:['KeyW'], down:['KeyS'], left:['KeyA'], right:['KeyD'], turn:['KeyX'],
@@ -483,9 +499,9 @@ function readInput(side){
 
 function renderKeyHud(){
   const el = document.getElementById('keyhud');
-  const list = NET.role==='local' ? [['p1',f1],['p2',f2]] : [['p1', NET.selfIdx===0?f1:f2]];
+  const list = NET.role==='local' ? (AI.on ? [['p1',f1]] : [['p1',f1],['p2',f2]]) : [['p1', NET.selfIdx===0?f1:f2]];
   el.innerHTML = list.map(([s,f])=>{
-    const c = BY_ID[f.charId], caps = NET.role==='local' ? KEYCAP[s] : KEYCAP.p1;
+    const c = BY_ID[f.charId], caps = (NET.role==='local' && !AI.on) ? KEYCAP[s] : KEYCAP.p1;
     return '<div class="keyside">'+MOVE_ORDER.map((k,i)=>
       '<div class="keycap" data-s="'+s+'" data-k="'+k+'"><b>'+caps[i]+'</b><span>'+c.moves[k].name+'</span><div class="cd"></div></div>'
     ).join('')+'</div>';
@@ -512,7 +528,7 @@ function makeFighter(charId, side){
     facing: side==='p1'? 1 : -1, state:'idle', t:0, move:null, hitDone:false,
     cd:Object.fromEntries(MOVE_ORDER.map(k=>[k,0])), speed:st.speed, frameIdx:0, animT:0, moving:false,
     stun:0, spray:null, chessCd:0, jumpOff:0, jumpV:0, crouch:false,
-    backTurn:false, rollAng:0, rolling:false };
+    backTurn:false, rollAng:0, rolling:false, baoti:0 };
 }
 
 function frameOf(f){
@@ -520,6 +536,7 @@ function frameOf(f){
   if(f.state==='hurt') return 'hurt';
   if(f.state==='attack'){
     const m = f.move, t = f.t;
+    if(m.key==='ult' && c.imgs['ult_charge'] instanceof Image) return 'ult_charge';
 
     if(m.fx==='spray'){
       const A = c.imgs['ult_charge'] ? 160 : 0;
@@ -538,6 +555,7 @@ function frameOf(f){
   }
   if(f.state!=='attack' && f.state!=='hurt' && f.jumpOff > 2 && c.imgs['jump'] instanceof Image) return 'jump';
   if(f.state!=='attack' && f.crouch && c.imgs['crouch'] instanceof Image) return 'crouch';
+  if(f.baoti > 0 && c.imgs['ult_charge'] instanceof Image) return 'ult_charge';
   const seq = f.moving ? ['walk_1','walk_2'] : ['idle_1','idle_2'];
   return seq[f.frameIdx % 2];
 }
@@ -561,14 +579,15 @@ function beginBattle(role, id1, id2){
   document.getElementById('lobby').style.display='none';
   tryLockLandscape();
   document.getElementById('againBtn').style.display='block';
+  AI.next=0; AI.hold=null;
   f1 = makeFighter(id1,'p1'); f2 = makeFighter(id2,'p2');
   f1.x = W*0.30; f2.x = W*0.70;
   initPad('pad1','p1',BY_ID[NET.selfIdx===0?id1:id2]); initPad('pad2','p2',BY_ID[id2]);
   renderKeyHud();
   const my = NET.selfIdx===0?f1:f2, foe = NET.selfIdx===0?f2:f1;
   document.getElementById('n1').textContent = '我方 · ' + BY_ID[my.charId].name;
-  document.getElementById('n2').textContent = '敌方 · ' + BY_ID[foe.charId].name;
-  document.getElementById('vs').textContent = BY_ID[my.charId].name + ' VS ' + BY_ID[foe.charId].name;
+  document.getElementById('n2').textContent = '敌方 · ' + BY_ID[foe.charId].name + (AI.on && NET.role==='local' ? ' CPU' : '');
+  document.getElementById('vs').textContent = BY_ID[my.charId].name + ' VS ' + BY_ID[foe.charId].name + (AI.on && NET.role==='local' ? ' CPU' : '');
   shake=0; flash=0; chessPieces=[]; hitFx=[]; fxT=0; running=true; applyMode(); showMissing();
   lastT = performance.now(); requestAnimationFrame(loop);
 }
@@ -577,8 +596,11 @@ function doAttack(f, other, k){
   const c = BY_ID[f.charId], m = c.moves[k];
   if(f.cd[k] > 0 || f.state==='hurt' || f.stun>0 || f.crouch) return;
   f.state='attack'; f.t=0; f.move=m; f.hitDone=false; f.cd[k]=m.cd;
+  if(k==='ult') f.baoti = BAOTI_MS;
 }
 function canDodge(f){ return f && f.jumpOff > CHAR_H*JUMP_CLEAR; }
+function canHurt(f){ return !!f && !(f.baoti > 0); }
+function guardFx(f){ if(f) spawnMiss(f); }
 function doJump(f){
   if(!f || f.jumpOff>0 || f.crouch || f.stun>0 || f.state==='hurt' || !running) return;
   f.jumpV = JUMP_V; f.jumpOff = 0.01;
@@ -588,6 +610,7 @@ function landHit(a, b){
 
   if(m.fx==='shot' || m.fx==='flashbang' || m.fx==='spray'){ triggerFx(a,b,m.fx); return; }
   if((b.x-a.x)*a.facing < -10*(W/1000) || Math.abs(b.x-a.x) > m.range*(W/1000)) return;
+  if(!canHurt(b)){ guardFx(b); return; }
   b.hp = Math.max(0, b.hp - m.dmg);
   b.state='hurt'; b.t=0; b.move=null;
   b.vx += a.facing * m.knock * 14;
@@ -673,6 +696,7 @@ function updateChess(dt){
       const qx = Math.max(L, Math.min(R2, p.x)), qy = Math.max(T, Math.min(B, p.y));
       if((p.x-qx)**2 + (p.y-qy)**2 < p.r*p.r){
         p.hit = true;
+        if(!canHurt(target)){ guardFx(target); continue; }
         target.chessCd = cfg.hitGap;
         target.hp = Math.max(0, target.hp - cfg.dmg);
         flash = Math.max(flash, .10); shake = Math.max(shake, 4);
@@ -704,7 +728,7 @@ function updateHitFx(dt){
 function triggerFx(a, b, kind){
   const m = a.move;
   if(kind==='shot'){
-    if(canDodge(b)) spawnMiss(b);
+    if(canDodge(b) || !canHurt(b)) spawnMiss(b);
     else {
       spawnHit(b,'shot');
       b.hp = Math.max(0, b.hp - m.dmg);
@@ -713,6 +737,7 @@ function triggerFx(a, b, kind){
       if(b.hp<=0) finish(a);
     }
   } else if(kind==='flashbang'){
+    if(!canHurt(b)){ guardFx(b); return; }
 
     b.stun = FLASHBANG_STUN;
     b.state = 'idle'; b.t = 0; b.move = null; b.hitDone = false;
@@ -731,6 +756,7 @@ function updateSpray(dt){
     s.t += dt;
     while(s.n>0 && s.t >= SPRAY_CFG.gap){
       s.t -= SPRAY_CFG.gap; s.n--;
+      if(!canHurt(tgt)){ guardFx(tgt); continue; }
       spawnHit(tgt,'spray');
       tgt.hp = Math.max(0, tgt.hp - s.dmg);
       tgt.vx += (s.side==='p1'?1:-1) * 0.12;
@@ -749,7 +775,7 @@ document.getElementById('againBtn').onclick = ()=>{
 document.getElementById('menuBtn').onclick = backToMenu;
 document.getElementById('backBtn').onclick = backToMenu;
 function backToMenu(){
-  running=false; inGame=false; chessPieces=[]; hitFx=[]; disconnectNet();
+  running=false; inGame=false; AI.on=false; chessPieces=[]; hitFx=[]; disconnectNet();
   document.getElementById('game').style.display='none';
   document.getElementById('menu').style.display='flex';
   document.getElementById('backBtn').style.display='none';
@@ -766,6 +792,7 @@ function update(dt, now){
     const inp = inputFor(i);
 
     MOVE_ORDER.forEach(k=> f.cd[k] = Math.max(0, f.cd[k]-dt));
+    f.baoti = Math.max(0, (f.baoti||0)-dt);
 
     if(f.jumpOff > 0){
       f.jumpOff += f.jumpV*dt;
@@ -999,7 +1026,31 @@ function updateHud(){
     });
   });
 }
+function aiInput(){
+  const base={x:0,y:0,jump:false,crouch:false,turn:false,acts:[]};
+  const f=f2, o=f1;
+  if(!f || !o || !running) return base;
+  const now=performance.now();
+  if(now < AI.next && AI.hold) return AI.hold;
+  AI.next = now + 180 + Math.random()*160;
+  const c={x:0,y:0,jump:false,crouch:false,turn:false,acts:[]};
+  if(f.backTurn){ c.turn=true; AI.hold=c; return c; }
+  const d=Math.abs(o.x-f.x), near=175*(W/1000);
+  if(d>near){
+    c.x = o.x>f.x ? 1 : -1;
+    if(Math.random()<0.25) c.crouch=true;
+  }else{
+    const pool=[];
+    MOVE_ORDER.forEach(k=>{ if(canAct(f,k)) pool.push([k, k==='punch'?36 : k==='ult' ? (f.hp<35?16:8) : 14]); });
+    let r=Math.random()*pool.reduce((a,b)=>a+b[1],0);
+    for(const [k,w] of pool){ if((r-=w)<=0){ c.acts=[k]; break; } }
+    if(!c.acts.length && Math.random()<0.12) c.x = o.x>f.x ? 1 : -1;
+    if(Math.random()<0.06) c.jump=true;
+  }
+  AI.hold=c; return c;
+}
 function inputFor(i){
+  if(AI.on && NET.role==='local' && i===1) return aiInput();
   if(NET.role==='local') return readInput(i===0?'p1':'p2');
   if(i===NET.selfIdx){
     const inp = readInput('p1');
@@ -1195,6 +1246,7 @@ function renderLobbyCards(){
   });
 }
 document.getElementById('netBtn').onclick = ()=>{
+  AI.on=false;
   document.getElementById('menu').style.display='none';
   elLobby.style.display='flex';
   document.getElementById('backBtn').style.display='none';

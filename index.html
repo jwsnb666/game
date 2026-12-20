@@ -130,7 +130,7 @@
 
   <div id="menu">
     <h1>班 级 格 斗</h1>
-    <div class="sub">LOCAL 2P · 联机对战 · 翻滚越人 v12 · 人机对战 · 三角色 · 大招霸体 · 角色可重复选</div>
+    <div class="sub">LOCAL 2P · 联机对战 · 翻滚越人 v12 · 人机对战 · 四角色 · 大招霸体 · 红色领域 · 角色可重复选</div>
     <div class="pick-row">
       <div class="pick-col p1"><h2>我方 / 1P</h2><div class="cards" id="cards1"></div></div>
       <div class="pick-col p2"><h2>对方 / 2P</h2><div class="cards" id="cards2"></div></div>
@@ -146,7 +146,9 @@
       蹲着走会翻滚（不动则原地蹲），速度变快但扛全部伤害且不能放技能；跳跃可越过对方贴图绕后<br>
       跳跃照片 <b>jump.png</b> · 蹲下照片 <b>crouch.png</b>，与其余帧放同一文件夹<br>
       人机对战：对方由电脑接管，可点「🎲 随机挑电脑角色」换人<br>
-      大招 = 霸体：1.6 秒内不掉血不被眩晕，霸体照片命名 <b>ult_charge.png</b>，大招冷却 3.2 秒
+      大招 = 霸体：1.6 秒内不掉血不被眩晕，蓄力/霸体播 <b>ult_charge.png</b>、命中播 <b>ult_hit.png</b>，大招冷却 3.2 秒<br>
+      蓄力哥：前四招都是普通出拳；大招蓄力 0.9 秒后一记重击（45 伤害），背景变红开启红色领域<br>
+      红色领域中：对手必须打中蓄力哥造成实际伤害才能解除，否则每 5 秒自己掉 1 血
     </div>
   </div>
 
@@ -243,6 +245,11 @@ const CROUCH_SCALE = 0.62;
 const FLASHBANG_STUN = 1900;
 const BAOTI_MS = 1600;
 const ULT_CD = BAOTI_MS * 2;
+const RED_CHARGE = 900;
+const RED_TICK = 5000;
+const RED_DMG = 1;
+const RED_ULT_DMG_STRONG = 25;
+const RED = {on:false, owner:null, foe:null, t:0};
 
 const ROSTER = [
   {
@@ -271,6 +278,20 @@ const ROSTER = [
     imgFacesRight: DEFAULT_FACES_RIGHT,
     moves: makeMoves(STYLE.balance, ['出拳','技能一','技能二','技能三','大招'])
   }
+  ,{
+    id:'linzhengx', name:'林政兴', title:'劲特别大', style:'balance',
+    imgFacesRight: DEFAULT_FACES_RIGHT, ultMode:'red',
+    moves: (()=>{
+      const m = makeMoves(STYLE.balance, ['出拳','出拳','出拳','出拳','蓄意蓄力']);
+      ['punch','s1','s2','s3'].forEach(k=>{ m[k].frame = 'atk_punch'; });
+      m.ult.dmg = RED_ULT_DMG_STRONG;
+      m.ult.range = 9999;
+      m.ult.knock = 0.85;
+      m.ult.shake = 36;
+      m.ult.fx = 'red';
+      return m;
+    })()
+  }
 
 ];
 const BY_ID = Object.fromEntries(ROSTER.map(c=>[c.id,c]));
@@ -280,18 +301,31 @@ function allFrames(c){
           ...MOVE_ORDER.map(k=>c.moves[k].frame), 'ult_charge', 'jump', 'crouch'];
 }
 
+const DIR_ALIAS = {
+  jiangwens: ['jiangwens','蒋文明'],
+  youqiang:  ['youqiang','蒋文明但有挂'],
+  lizekai:   ['lizekai','李泽凯','LIZEKAI']
+};
 let missingSet = new Set();
-ROSTER.forEach(c=>{
-  c.imgs = {};
-  const folder = c.id;
+ROSTER.forEach(c=>{ c.imgs = {}; c.imgDir = c.id; tryImgDir(c, 0); });
+function tryImgDir(c, di){
+  const list = DIR_ALIAS[c.id] || [c.id];
+  if(di >= list.length){ loadImgSet(c, c.id); return; }
+  const d = list[di], p = new Image();
+  p.onload  = ()=>loadImgSet(c, d);
+  p.onerror = ()=>tryImgDir(c, di+1);
+  p.src = 'assets/'+d+'/portrait'+FRAME_EXT;
+}
+function loadImgSet(c, d){
+  c.imgDir = d;
   allFrames(c).forEach(fn=>{
     const img = new Image();
     c.imgs[fn] = undefined;
-    img.onload  = ()=>{ c.imgs[fn] = img; };
-    img.onerror = ()=>{ c.imgs[fn] = null; missingSet.add(folder+'/'+fn+FRAME_EXT); showMissing(); };
-    img.src = 'assets/'+folder+'/'+fn+FRAME_EXT;
+    img.onload  = ()=>{ c.imgs[fn] = img; if(fn==='portrait'){ renderCards(); renderLobbyCards(); } };
+    img.onerror = ()=>{ c.imgs[fn] = null; missingSet.add(c.id+'/'+fn+FRAME_EXT); showMissing(); };
+    img.src = 'assets/'+d+'/'+fn+FRAME_EXT;
   });
-});
+}
 function showMissing(){
   const el = document.getElementById('missing');
   const arr = [...missingSet];
@@ -301,8 +335,9 @@ function showMissing(){
   arr.forEach(s=>{ const id = s.split('/')[0]; (byChar[id] = byChar[id] || []).push(s); });
   const parts = Object.entries(byChar).map(([id,list])=>{
     const c = BY_ID[id];
-    const label = c ? c.name : id;
-    return label + ' 差 ' + list.length + ' 张（assets/'+id+'/）' + (list.length<3 ? ' '+list.map(s=>s.split('/')[1]).join('、') : '');
+    const label = c ? c.name + '(' + (c.imgDir||id) + ')' : id;
+    const names = list.map(s=>s.split('/')[1]);
+    return label + ' 差 ' + list.length + ' 张：' + names.slice(0,6).join('、') + (names.length>6 ? ' 等' : '');
   });
   el.textContent = '占位模式 · 缺图也能打：' + parts.join(' ｜ ');
 }
@@ -531,12 +566,24 @@ function makeFighter(charId, side){
     backTurn:false, rollAng:0, rolling:false, baoti:0 };
 }
 
+function chargeFor(f){
+  if(!f || !f.move || f.move.key!=='ult') return 0;
+  const c = BY_ID[f.charId];
+  if(!c || !(c.imgs['ult_charge'] instanceof Image)) return 0;
+  return c.ultMode==='red' ? RED_CHARGE : 160;
+}
 function frameOf(f){
   const c = BY_ID[f.charId];
   if(f.state==='hurt') return 'hurt';
   if(f.state==='attack'){
     const m = f.move, t = f.t;
-    if(m.key==='ult' && c.imgs['ult_charge'] instanceof Image) return 'ult_charge';
+
+    if(c.ultMode==='red' && m.key==='ult'){
+      const A = chargeFor(f), B = A+110;
+      if(t < A) return 'ult_charge';
+      if(t < B) return 'atk_ready';
+      return 'ult_hit';
+    }
 
     if(m.fx==='spray'){
       const A = c.imgs['ult_charge'] ? 160 : 0;
@@ -560,9 +607,12 @@ function frameOf(f){
   return seq[f.frameIdx % 2];
 }
 const ATK_DUR = f => {
-  if(f.move && f.move.fx==='spray') return (BY_ID[f.charId].imgs['ult_charge']?160:0)+110
+  if(!f || !f.move) return 390;
+  const c = BY_ID[f.charId];
+  if(f.move.fx==='spray') return (c.imgs['ult_charge']?160:0)+110
                                         + SPRAY_CFG.gap*SPRAY_CFG.count + 120;
-  return (BY_ID[f.charId].imgs['ult_charge'] && f.move && f.move.key==='ult' ? 550 : 390);
+  if(c.ultMode==='red' && f.move.key==='ult') return chargeFor(f)+110+420;
+  return (c.imgs['ult_charge'] && f.move.key==='ult' ? chargeFor(f)+390 : 390);
 };
 
 function startMatch(id1,id2){ beginBattle('local',id1,id2); }
@@ -588,7 +638,7 @@ function beginBattle(role, id1, id2){
   document.getElementById('n1').textContent = '我方 · ' + BY_ID[my.charId].name;
   document.getElementById('n2').textContent = '敌方 · ' + BY_ID[foe.charId].name + (AI.on && NET.role==='local' ? ' CPU' : '');
   document.getElementById('vs').textContent = BY_ID[my.charId].name + ' VS ' + BY_ID[foe.charId].name + (AI.on && NET.role==='local' ? ' CPU' : '');
-  shake=0; flash=0; chessPieces=[]; hitFx=[]; fxT=0; running=true; applyMode(); showMissing();
+  endRed(); shake=0; flash=0; chessPieces=[]; hitFx=[]; fxT=0; running=true; applyMode(); showMissing();
   lastT = performance.now(); requestAnimationFrame(loop);
 }
 
@@ -601,6 +651,24 @@ function doAttack(f, other, k){
 function canDodge(f){ return f && f.jumpOff > CHAR_H*JUMP_CLEAR; }
 function canHurt(f){ return !!f && !(f.baoti > 0); }
 function guardFx(f){ if(f) spawnMiss(f); }
+function endRed(){ RED.on=false; RED.owner=null; RED.foe=null; RED.t=0; }
+function startRed(owner){
+  RED.on=true; RED.owner=owner; RED.foe=(owner===f1?f2:f1); RED.t=0;
+}
+function realDmg(fromSide, victim){
+  if(RED.on && RED.owner && victim===RED.owner && RED.foe && fromSide===RED.foe.side) endRed();
+}
+function updateRed(dt){
+  if(!RED.on || !running || !RED.foe) return;
+  RED.t += dt;
+  while(RED.t >= RED_TICK){
+    RED.t -= RED_TICK;
+    RED.foe.hp = Math.max(0, RED.foe.hp - RED_DMG);
+    spawnMiss(RED.foe);
+    flash = Math.max(flash, .12); shake = Math.max(shake, 3);
+    if(RED.foe.hp<=0){ finish(RED.owner); endRed(); return; }
+  }
+}
 function doJump(f){
   if(!f || f.jumpOff>0 || f.crouch || f.stun>0 || f.state==='hurt' || !running) return;
   f.jumpV = JUMP_V; f.jumpOff = 0.01;
@@ -612,6 +680,8 @@ function landHit(a, b){
   if((b.x-a.x)*a.facing < -10*(W/1000) || Math.abs(b.x-a.x) > m.range*(W/1000)) return;
   if(!canHurt(b)){ guardFx(b); return; }
   b.hp = Math.max(0, b.hp - m.dmg);
+  realDmg(a.side, b);
+  if(m.fx==='red') startRed(a);
   b.state='hurt'; b.t=0; b.move=null;
   b.vx += a.facing * m.knock * 14;
   shake = Math.max(shake, m.shake);
@@ -622,7 +692,7 @@ function landHit(a, b){
 }
 function finish(w){
   if(!running) return;
-  running = false; winner = (w.side==='p1') ? 1 : 2;
+  running = false; endRed(); winner = (w.side==='p1') ? 1 : 2;
   NET.overWin = winner; NET.overAt = performance.now();
   if(NET.role!=='local') publish('over', {win:winner});
   showResult(winner);
@@ -699,6 +769,7 @@ function updateChess(dt){
         if(!canHurt(target)){ guardFx(target); continue; }
         target.chessCd = cfg.hitGap;
         target.hp = Math.max(0, target.hp - cfg.dmg);
+        realDmg(p.ownerSide, target);
         flash = Math.max(flash, .10); shake = Math.max(shake, 4);
         if(target.hp<=0) finish(p.ownerSide==='p1' ? f1 : f2);
       }
@@ -732,6 +803,7 @@ function triggerFx(a, b, kind){
     else {
       spawnHit(b,'shot');
       b.hp = Math.max(0, b.hp - m.dmg);
+      realDmg(a.side, b);
       b.vx += a.facing * 0.4;
       shake = Math.max(shake, 9); flash = Math.max(flash, .18);
       if(b.hp<=0) finish(a);
@@ -759,6 +831,7 @@ function updateSpray(dt){
       if(!canHurt(tgt)){ guardFx(tgt); continue; }
       spawnHit(tgt,'spray');
       tgt.hp = Math.max(0, tgt.hp - s.dmg);
+      realDmg(s.side, tgt);
       tgt.vx += (s.side==='p1'?1:-1) * 0.12;
       shake = Math.max(shake, 5); flash = Math.max(flash, .05);
       if(tgt.hp<=0){ finish(s.side==='p1'?f1:f2); f.spray=null; return; }
@@ -775,7 +848,7 @@ document.getElementById('againBtn').onclick = ()=>{
 document.getElementById('menuBtn').onclick = backToMenu;
 document.getElementById('backBtn').onclick = backToMenu;
 function backToMenu(){
-  running=false; inGame=false; AI.on=false; chessPieces=[]; hitFx=[]; disconnectNet();
+  running=false; inGame=false; AI.on=false; endRed(); chessPieces=[]; hitFx=[]; disconnectNet();
   document.getElementById('game').style.display='none';
   document.getElementById('menu').style.display='flex';
   document.getElementById('backBtn').style.display='none';
@@ -787,6 +860,7 @@ function backToMenu(){
 
 function update(dt, now){
   fxT += dt;
+  updateRed(dt);
   [f1,f2].forEach((f,i)=>{
     const other = i===0?f2:f1;
     const inp = inputFor(i);
@@ -816,7 +890,7 @@ function update(dt, now){
       if(f.t > 300){ f.state='idle'; f.t=0; }
     } else if(f.state==='attack'){
       f.t += dt;
-      const charge = (BY_ID[f.charId].imgs['ult_charge'] && f.move.key==='ult') ? 160 : 0;
+      const charge = chargeFor(f);
       if(!f.hitDone && f.t >= charge+110+30){
         f.hitDone=true; landHit(f, other);
         const cfx = BY_ID[f.charId].fx;
@@ -988,12 +1062,22 @@ function draw(){
   ctx.setTransform(DPR,0,0,DPR,0,0);
 
   const bg = ctx.createLinearGradient(0,0,0,H);
-  bg.addColorStop(0,'#1b1f3d'); bg.addColorStop(.62,'#2a2350'); bg.addColorStop(1,'#12142a');
+  if(RED.on){
+    bg.addColorStop(0,'#5a0713'); bg.addColorStop(.62,'#8e0f1c'); bg.addColorStop(1,'#2a0409');
+  } else {
+    bg.addColorStop(0,'#1b1f3d'); bg.addColorStop(.62,'#2a2350'); bg.addColorStop(1,'#12142a');
+  }
   ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
-  ctx.fillStyle='rgba(255,255,255,.035)';
+  ctx.fillStyle= RED.on ? 'rgba(255,120,120,.10)' : 'rgba(255,255,255,.035)';
   for(let i=0;i<6;i++) ctx.fillRect(0, GROUND-H*0.16-i*26, W, 1);
-  ctx.fillStyle='rgba(0,0,0,.35)'; ctx.fillRect(0,GROUND,W,H-GROUND);
-  ctx.fillStyle='rgba(255,255,255,.10)'; ctx.fillRect(0,GROUND,W,2);
+  ctx.fillStyle= RED.on ? 'rgba(60,0,0,.45)' : 'rgba(0,0,0,.35)'; ctx.fillRect(0,GROUND,W,H-GROUND);
+  ctx.fillStyle= RED.on ? 'rgba(255,90,90,.55)' : 'rgba(255,255,255,.10)'; ctx.fillRect(0,GROUND,W,2);
+  if(RED.on){
+    ctx.fillStyle='rgba(255,80,80,.16)'; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='#ffd7d7'; ctx.font='bold 12px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('红色领域 · 打中蓄力哥解除 · 每 5 秒 -1', W/2, 46);
+    ctx.textAlign='left';
+  }
 
   ctx.save();
   if(shake>0.4) ctx.translate((Math.random()-.5)*shake, (Math.random()-.5)*shake);

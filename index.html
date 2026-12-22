@@ -132,7 +132,7 @@
 
   <div id="menu">
     <h1>班 级 格 斗</h1>
-    <div class="sub">LOCAL 2P · 联机对战 · 翻滚越人 v12 · 人机对战 · 七角色 · 大招霸体 · 红色领域 · 老鼠吸血 · 唤影召唤 · 影分身 · 角色可重复选</div>
+    <div class="sub">LOCAL 2P · 联机对战 · 翻滚越人 v12 · 人机对战 · 八角色 · 大招霸体 · 红色领域 · 老鼠吸血 · 唤影召唤 · 影分身 · 回气续航 · 角色可重复选</div>
     <div class="pick-row">
       <div class="pick-col p1"><h2>我方 / 1P</h2><div class="cards" id="cards1"></div></div>
       <div class="pick-col p2"><h2>对方 / 2P</h2><div class="cards" id="cards2"></div></div>
@@ -151,12 +151,15 @@
       大招 = 霸体：1.6 秒内不掉血不被眩晕，蓄力/霸体播 <b>ult_charge.png</b>、命中播 <b>ult_hit.png</b>，大招冷却 3.2 秒<br>
       林政兴：前四招都是普通出拳；大招蓄力 0.9 秒后一记重击（45 伤害），背景变红开启红色领域<br>
       红色领域中：对手必须打中林政兴造成实际伤害才能解除，否则每 5 秒自己掉 1 血<br>
-      赖卓凡：前两招都是出拳；技能二召唤 6 只老鼠代打（<b>rat.png</b>）；技能三蓄力 1.4 秒，命中把对面变成老鼠（<b>rat_morph.png</b>）<br>
+      赖卓凡：前两招都是出拳；技能二召唤 3 只老鼠代打（<b>rat.png</b>）；技能三蓄力 1.4 秒，命中把对面变成老鼠（<b>rat_morph.png</b>）<br>
       大招吸血形态 5 秒（冷却 15 秒，血条下有倒计时）：期间打掉多少血就回多少血，老鼠代打也算，形态复用 <b>ult_charge.png</b><br>
       林烨：前 3 个技能都是普通出拳，技能三「重出拳」稍强（20 伤害）；大招「唤影击」伤害不高，但让对面眩晕 0.9 秒<br>
       并随机召唤一个已有角色，由电脑接管打 5 秒；同时自己获得 5 秒普攻强化，只有普通出拳伤害翻倍，其他技能不翻倍<br>
       黄聂祥：直拳 5；技能二「影分身」放 1 个半透明分身打 3 秒（伤害 50%）；技能三「残影连打」三下各 6<br>
-      大招「万象影分身」12 伤害掌击 + 2 个分身打 5 秒（伤害 60%）+ 1.2 秒霸体，冷却 14 秒；分身复用自己贴图
+      大招「万象影分身」12 伤害掌击 + 2 个分身打 5 秒（伤害 60%）+ 1.2 秒霸体，冷却 14 秒；分身复用自己贴图<br>
+      潘梓豪：普攻和技能一都是出拳；技能二「调息」站定 1 秒回 8 血，挨打就中断，冷却 9 秒<br>
+      技能三「硬吃」0.6 秒短霸体 + 12 伤害推掌，这 0.6 秒真扛到伤害再回 4 血（一次上限），冷却 7 秒<br>
+      大招「回气」10 伤害掌击，之后 4 秒每秒回 3 血、这 4 秒不能放技能只能普攻和移动，冷却 14 秒
     </div>
   </div>
 
@@ -271,6 +274,9 @@ let summon = null, summonLife = 0;
 const CLONE_BAOTI = 1200;
 const COMBO_GAP = 110;
 let clones = [], combos = [];
+const BREATHE_MS = 1000, BREATHE_HEAL = 15;
+const HARDEAT_MS = 600, HARDEAT_HEAL = 5;
+const REGEN_MS = 4000, REGEN_TICK = 1000, REGEN_HEAL = 10;
 
 const ROSTER = [
   {
@@ -349,6 +355,18 @@ const ROSTER = [
       return m;
     })()
   }
+  ,{
+    id:'panzih', name:'潘梓豪', title:'缓过来了', style:'balance',
+    imgFacesRight: DEFAULT_FACES_RIGHT, ultMode:'regen',
+    moves: (()=>{
+      const m = makeMoves(STYLE.balance, ['出拳','出拳','调息','硬吃','回气']);
+      m.s1.frame = 'atk_punch';
+      m.s2.fx = 'breathe'; m.s2.dmg = 0; m.s2.cd = 9000; m.s2.range = 9999;
+      m.s3.fx = 'hardeat'; m.s3.dmg = 12; m.s3.cd = 7000; m.s3.knock = 0.30; m.s3.shake = 12;
+      m.ult.fx = 'regen'; m.ult.dmg = 10; m.ult.cd = 14000; m.ult.range = 9999;
+      return m;
+    })()
+  }
 
 ];
 const BY_ID = Object.fromEntries(ROSTER.map(c=>[c.id,c]));
@@ -366,7 +384,8 @@ const DIR_ALIAS = {
   linzhengx: ['linzhengx','林政兴','LINZHENGX','linzhengxing'],
   shushu: ['shushu','赖卓凡','SHUSHU'],
   liny: ['liny','林烨','LINY'],
-  huangniex: ['huangniex','黄聂祥','HUANGNIEX']
+  huangniex: ['huangniex','黄聂祥','HUANGNIEX'],
+  panzih: ['panzih','潘梓豪','PANZIH']
 };
 let missingSet = new Set();
 ROSTER.forEach(c=>{ c.imgs = {}; c.imgDir = c.id; tryImgDir(c, 0); });
@@ -625,7 +644,8 @@ function makeFighter(charId, side){
     facing: side==='p1'? 1 : -1, state:'idle', t:0, move:null, hitDone:false,
     cd:Object.fromEntries(MOVE_ORDER.map(k=>[k,0])), speed:st.speed, frameIdx:0, animT:0, moving:false,
     stun:0, spray:null, chessCd:0, jumpOff:0, jumpV:0, crouch:false,
-    backTurn:false, rollAng:0, rolling:false, baoti:0, vamp:0, morph:0, rage:0 };
+    backTurn:false, rollAng:0, rolling:false, baoti:0, vamp:0, morph:0, rage:0,
+    breathe:0, regen:0, regenAcc:0, healWindow:0 };
 }
 
 function chargeFor(f){
@@ -713,23 +733,38 @@ function beginBattle(role, id1, id2){
 function doAttack(f, other, k){
   const c = BY_ID[f.charId], m = c.moves[k];
   if(f.cd[k] > 0 || f.state==='hurt' || f.stun>0 || f.crouch) return;
+  if(f.breathe>0 || (f.regen>0 && k!=='punch')) return;
   f.state='attack'; f.t=0; f.move=m; f.hitDone=false; f.cd[k]=m.cd;
+  if(m.fx==='hardeat'){
+    f.baoti = Math.max(f.baoti, HARDEAT_MS);
+    f.healWindow = HARDEAT_MS;
+  }
   if(m.fx==='shadowstep'){
     f.x = Math.max(CHAR_W*0.45, Math.min(W-CHAR_W*0.45, f.x + f.facing*CHAR_W*0.85));
   }
   if(k==='ult'){
     if(c.ultMode==='vamp') f.vamp = VAMP_MS;
-    else if(c.ultMode!=='clone') f.baoti = BAOTI_MS;
+    else if(c.ultMode!=='clone' && c.ultMode!=='regen') f.baoti = BAOTI_MS;
   }
 }
 function canDodge(f){ return f && f.jumpOff > CHAR_H*JUMP_CLEAR; }
 function canHurt(f){ return !!f && !(f.baoti > 0); }
-function guardFx(f){ if(f) spawnMiss(f); }
+function guardFx(f, fromSide){
+  if(!f) return;
+  spawnMiss(f);
+  if(f.healWindow>0 && fromSide && fromSide!==f.side){
+    f.healWindow=0;
+    const v = Math.min(HARDEAT_HEAL, f.maxhp-f.hp);
+    f.hp += v;
+    if(v>0) spawnHeal(f, v);
+  }
+}
 function endRed(){ RED.on=false; RED.owner=null; RED.foe=null; RED.t=0; }
 function startRed(owner){
   RED.on=true; RED.owner=owner; RED.foe=(owner===f1?f2:f1); RED.t=0;
 }
 function realDmg(fromSide, victim, dmg){
+  if(victim && victim.breathe>0 && dmg>0) victim.breathe=0;
   if(RED.on && RED.owner && victim===RED.owner && RED.foe && fromSide===RED.foe.side) endRed();
   const owner = fromSide==='p1' ? f1 : f2;
   if(owner && owner.vamp>0 && victim && victim!==owner && dmg>0){
@@ -757,7 +792,7 @@ function landHit(a, b){
   if(m.fx==='shot' || m.fx==='flashbang' || m.fx==='spray'){ triggerFx(a,b,m.fx); return; }
   const omni = m.fx==='summon';
   if(!omni && ((b.x-a.x)*a.facing < -10*(W/1000) || Math.abs(b.x-a.x) > m.range*(W/1000))) return;
-  if(!canHurt(b)){ guardFx(b); return; }
+  if(!canHurt(b)){ guardFx(b, a.side); return; }
   const before = b.hp;
   let dmg = (m.key==='punch' && a.rage>0 && !a.isClone) ? m.dmg*2 : m.dmg;
   if(a.isClone) dmg = Math.round(dmg*(a.dmgMul||0.5));
@@ -856,7 +891,7 @@ function updateChess(dt){
       const qx = Math.max(L, Math.min(R2, p.x)), qy = Math.max(T, Math.min(B, p.y));
       if((p.x-qx)**2 + (p.y-qy)**2 < p.r*p.r){
         p.hit = true;
-        if(!canHurt(target)){ guardFx(target); continue; }
+        if(!canHurt(target)){ guardFx(target, p.ownerSide); continue; }
         target.chessCd = cfg.hitGap;
         const before = target.hp;
         target.hp = Math.max(0, target.hp - cfg.dmg);
@@ -1025,6 +1060,10 @@ function spawnMiss(target){
   hitFx.push({ x: target.x + (Math.random()*2-1)*CHAR_W*0.30,
     y: GROUND - CHAR_H*0.06, t:0, life:220, kind:'miss', r: CHAR_H*0.045, seed:0 });
 }
+function spawnHeal(target, n){
+  hitFx.push({ x: target.x, y: GROUND - CHAR_H*0.06, t:0, life:520,
+    kind:'heal', txt:'+'+n, r: CHAR_H*0.045, seed:0 });
+}
 function updateHitFx(dt){
   hitFx.forEach(p=>p.t += dt);
   hitFx = hitFx.filter(p=>p.t < p.life);
@@ -1032,7 +1071,8 @@ function updateHitFx(dt){
 function triggerFx(a, b, kind){
   const m = a.move;
   if(kind==='shot'){
-    if(canDodge(b) || !canHurt(b)) spawnMiss(b);
+    if(!canHurt(b)) guardFx(b, a.side);
+    else if(canDodge(b)) spawnMiss(b);
     else {
       spawnHit(b,'shot');
       const before = b.hp;
@@ -1043,7 +1083,7 @@ function triggerFx(a, b, kind){
       if(b.hp<=0) finish(a);
     }
   } else if(kind==='flashbang'){
-    if(!canHurt(b)){ guardFx(b); return; }
+    if(!canHurt(b)){ guardFx(b, a.side); return; }
 
     b.stun = FLASHBANG_STUN;
     b.state = 'idle'; b.t = 0; b.move = null; b.hitDone = false;
@@ -1062,7 +1102,7 @@ function updateSpray(dt){
     s.t += dt;
     while(s.n>0 && s.t >= SPRAY_CFG.gap){
       s.t -= SPRAY_CFG.gap; s.n--;
-      if(!canHurt(tgt)){ guardFx(tgt); continue; }
+      if(!canHurt(tgt)){ guardFx(tgt, s.side); continue; }
       spawnHit(tgt,'spray');
       const before = tgt.hp;
       tgt.hp = Math.max(0, tgt.hp - s.dmg);
@@ -1106,13 +1146,33 @@ function update(dt, now){
     const isSum = f===summon;
     const isCl = !!f.isClone;
     const other = (isSum||isCl) ? (f.side==='p1'?f2:f1) : (f===f1?f2:f1);
-    const inp = isSum ? summonInput() : isCl ? cloneInput(f) : inputFor(f===f1?0:1);
+    let inp = isSum ? summonInput() : isCl ? cloneInput(f) : inputFor(f===f1?0:1);
+    if(f.breathe>0) inp = {x:0,y:0,jump:false,crouch:false,turn:false,acts:[]};
 
     MOVE_ORDER.forEach(k=> f.cd[k] = Math.max(0, f.cd[k]-dt));
     f.baoti = Math.max(0, (f.baoti||0)-dt);
     f.vamp  = Math.max(0, (f.vamp||0)-dt);
     f.morph = Math.max(0, (f.morph||0)-dt);
     f.rage  = Math.max(0, (f.rage||0)-dt);
+    f.healWindow = Math.max(0, (f.healWindow||0)-dt);
+    if(f.regen>0){
+      f.regen = Math.max(0, f.regen-dt);
+      f.regenAcc += dt;
+      while(f.regenAcc >= REGEN_TICK){
+        f.regenAcc -= REGEN_TICK;
+        const v = Math.min(REGEN_HEAL, f.maxhp-f.hp);
+        f.hp += v;
+        if(v>0) spawnHeal(f, v);
+      }
+    } else f.regenAcc = 0;
+    if(f.breathe>0){
+      f.breathe = Math.max(0, f.breathe-dt);
+      if(f.breathe===0){
+        const v = Math.min(BREATHE_HEAL, f.maxhp-f.hp);
+        f.hp += v;
+        if(v>0) spawnHeal(f, v);
+      }
+    }
 
     if(f.jumpOff > 0){
       f.jumpOff += f.jumpV*dt;
@@ -1128,10 +1188,12 @@ function update(dt, now){
     f.moving = false;
     f.rolling = false;
     if(f.stun>0){
+      f.breathe = 0;
       f.stun = Math.max(0, f.stun-dt);
       f.t = 0; f.spray = null;
       if(f.state==='attack'){ f.state='idle'; f.move=null; }
     } else if(f.state==='hurt'){
+      f.breathe = 0;
       f.t += dt;
       if(f.t > 300){ f.state='idle'; f.t=0; }
     } else if(f.state==='attack'){
@@ -1140,6 +1202,11 @@ function update(dt, now){
       if(!f.hitDone && f.t >= charge+110+30){
         f.hitDone=true;
         if(f.move.fx==='rats') spawnRats(f);
+        else if(f.move.fx==='breathe') f.breathe = BREATHE_MS;
+        else if(f.move.fx==='regen'){
+          landHit(f, other);
+          f.regen = REGEN_MS; f.regenAcc = 0;
+        }
         else if(f.move.fx==='clone1') startClones(f, 1, 3000, 0.5);
         else if(f.move.fx==='cloneult'){
           f.baoti = CLONE_BAOTI;
@@ -1293,6 +1360,14 @@ function drawHitFx(){
       ctx.fillText('MISS', 0, -r-5);
       ctx.restore(); continue;
     }
+    if(p.kind==='heal'){
+      ctx.strokeStyle='#8effb0'; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.stroke();
+      ctx.fillStyle='#c6ffd9'; ctx.font='bold 12px sans-serif'; ctx.textAlign='center';
+      ctx.fillText(p.txt, 0, -r-5);
+      ctx.textAlign='left';
+      ctx.restore(); continue;
+    }
     ctx.strokeStyle = p.kind==='butt' ? '#ffd166' : '#ffb347';
     ctx.lineWidth = Math.max(1.5, p.r*.22*(1-k));
     ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.stroke();
@@ -1381,6 +1456,12 @@ function draw(){
   }
   if(flash>0.01){ ctx.fillStyle='rgba(255,255,255,'+flash+')'; ctx.fillRect(0,0,W,H); }
 }
+function statusText(f){
+  if(f.vamp>0) return '吸血 ' + (f.vamp/1000).toFixed(1) + 's';
+  if(f.regen>0) return '回气 ' + (f.regen/1000).toFixed(1) + 's · 只可普攻';
+  if(f.breathe>0) return '调息 ' + (f.breathe/1000).toFixed(1) + 's';
+  return '';
+}
 function updateHud(){
   if(!f1 || !f2) return;
   const my = NET.selfIdx===0?f1:f2, foe = NET.selfIdx===0?f2:f1;
@@ -1388,8 +1469,8 @@ function updateHud(){
   document.getElementById('hp2').style.width = (foe.hp/foe.maxhp*100)+'%';
   document.getElementById('ht1').textContent = Math.max(0,Math.round(my.hp)) + ' / ' + my.maxhp;
   document.getElementById('ht2').textContent = Math.max(0,Math.round(foe.hp)) + ' / ' + foe.maxhp;
-  document.getElementById('vamp1').textContent = my.vamp>0 ? '吸血 ' + (my.vamp/1000).toFixed(1) + 's' : '';
-  document.getElementById('vamp2').textContent = foe.vamp>0 ? '吸血 ' + (foe.vamp/1000).toFixed(1) + 's' : '';
+  document.getElementById('vamp1').textContent = statusText(my);
+  document.getElementById('vamp2').textContent = statusText(foe);
   const sides = NET.role==='local' ? [['p1',f1],['p2',f2]] : [['p1',my]];
   sides.forEach(([s,f])=>{
     const c = BY_ID[f.charId];
@@ -1581,7 +1662,8 @@ function remoteFighter(){
   return NET.selfIdx===0 ? f2 : f1;
 }
 function canAct(f,k){
-  return f && inGame && running && f.state==='idle' && f.stun<=0 && f.cd[k]<=0;
+  return f && inGame && running && f.state==='idle' && f.stun<=0 && f.cd[k]<=0
+    && !(f.breathe>0) && !(f.regen>0 && k!=='punch');
 }
 function onCmd(m){
   const r = NET.remote, f = remoteFighter();

@@ -132,7 +132,7 @@
 
   <div id="menu">
     <h1>班 级 格 斗</h1>
-    <div class="sub">LOCAL 2P · 联机对战 · 翻滚越人 v12 · 人机对战 · 九角色 · 大招霸体 · 红色领域 · 老鼠吸血 · 唤影召唤 · 影分身 · 回气续航 · 角色可重复选</div>
+    <div class="sub">LOCAL 2P · 联机对战 · 翻滚越人 v12 · 人机对战 · 十二角色 · 大招霸体 · 红色领域 · 老鼠吸血 · 唤影召唤 · 影分身 · 回气续航 · 角色可重复选</div>
     <div class="pick-row">
       <div class="pick-col p1"><h2>我方 / 1P</h2><div class="cards" id="cards1"></div></div>
       <div class="pick-col p2"><h2>对方 / 2P</h2><div class="cards" id="cards2"></div></div>
@@ -165,7 +165,20 @@
       技能二「招架」(冷却 6 秒)：免疫下一次伤害，连红色领域每 5 秒 -1 也能挡<br>
       技能三「束缚」(冷却 7 秒)：链条困住对方 1.8 秒，不能动但能放技能<br>
       大招「雷电球」(冷却 12 秒)：蓄力 0.6 秒后推出，只朝面向方向射；命中 25 伤害，没死再持续 1.8 秒每下扣 5 血<br>
-      闪电球贴图 <b>bolt.png</b>、链条贴图 <b>chain.png</b>（写 <b>bind.png</b> 也认）都放 <b>assets/jiangyic/</b><br>      链条是一整张完整大图，直接贴一次不重复拼；没拍也能打，会自己画发光球和交错金属链环
+      闪电球贴图 <b>bolt.png</b>、链条贴图 <b>chain.png</b>（写 <b>bind.png</b> 也认）都放 <b>assets/jiangyic/</b><br>      链条是一整张完整大图，直接贴一次不重复拼；没拍也能打，会自己画发光球和交错金属链环<br>
+      蔡云丞：普攻「拼豆弹」远程打 5；技能一「一把拼豆」射 5 颗各 4 伤害；都是朝面向方向飞，跳起来能躲<br>
+      技能二「换命」自己扣 5 血、对面扣 10 血（不会把自己扣死）；技能三「缓口气」回 12 血<br>
+      大招「差多少补多少」：伤害 = 自己离满血差距的一半（单数先减 1 再除 2）+ 5，满血 5、10 血时 50，冷却 14 秒<br>
+      拼豆贴图 <b>bead.png</b> 放 <b>assets/caiyunc/</b>；没拍会自己画一颗小拼豆<br>
+      张天佑：普攻「直拳」5、技能一「抡臂」9、技能三「顶肘」12，都是普通格斗招<br>
+      技能二「红温」<b>4 秒</b>（冷却 9 秒）：所有招伤害翻倍、普通招出招冷却减半、移动速度翻倍，身上发红；大招冷却不受影响<br>
+      大招「俄罗斯大摆锤」：蓄力后 <b>6 秒</b>循环播放 5 张照片，期间可以一直走动，<b>碰到对面就打 5 血</b>（每 0.3 秒一次），冷却 <b>20 秒</b><br>
+      摆锤 5 张图 <b>swing_1.png ~ swing_5.png</b> 放 <b>assets/zhangtiany/</b>；缺图也能打，走占位色块<br>
+      叶子淏（肉盾）：<b>134 血</b>、移速最慢、招式冷却偏长，但伤害高；普攻「铁拳」6<br>
+      技能一「盾墙」：获得 <b>36 点护盾</b>持续 8 秒（冷却 9 秒），挨打先扣盾，血条下显示「盾 36」<br>
+      技能二「重踏」：范围 12 伤害 + 把对面拽近 + 自己 0.6 秒霸体（冷却 6 秒）<br>
+      技能三「荆棘反甲」：<b>4 秒</b>内受到实际伤害反弹 60%（冷却 10 秒），不会互相套娃<br>
+      大招「泰山压顶」：<b>先跳起来</b>，落点自动锁定对面（躲到哪就落到哪，无法靠走位/跳跃躲开），<b>落地时播大招图</b>并造成 34 伤害、把人打偏一边（挨打也会歪一下），同时 <b>48 护盾 + 3 秒反甲 + 1.6 秒霸体</b>，冷却 16 秒
     </div>
   </div>
 
@@ -230,6 +243,11 @@ let hitFx = [];
 let fxT = 0;
 
 const FRAME_EXT = '.png';
+
+function imgOf(f, fn){
+  const c = BY_ID[f.charId];
+  return c ? (c.imgs[fn] || null) : null;
+}
 const FRAME_ALIAS = { chain:['chain','bind'] };
 
 const PHOTO_MIRRORED = true;
@@ -238,7 +256,7 @@ const DEFAULT_FACES_RIGHT = !PHOTO_MIRRORED;
 const STYLE = {
   balance: { hp:100, speed:0.30, dmg:1.00, cd:1.00 },
   fast:    { hp: 82, speed:0.40, dmg:0.82, cd:0.78 },
-  tank:    { hp:128, speed:0.23, dmg:1.25, cd:1.22 }
+  tank:    { hp:134, speed:0.23, dmg:1.25, cd:1.22 }
 };
 
 function makeMoves(st, names) {
@@ -290,6 +308,17 @@ const PARRY_CD = 6000;
 const BIND_MS = 1800;
 const BOLT_SPEED = 0.62, BOLT_HIT_DMG = 25, BOLT_DOT_DMG = 5, BOLT_DOT_GAP = 350;
 const BOLT_LIFE = 2200, BOLT_R = 0.18;
+const BEAD_CFG = { count:5, dmg:4, r:0.11, gap:0.20, cost:5, pay:10, heal:12 };
+const REDHOT_MS = 4000, REDHOT_CD = 9000;
+const SWING_MS = 6000, SWING_CD = 20000, SWING_FRAMES = 5,
+      SWING_FRAME_MS = 110, SWING_TICK = 300, SWING_DMG = 5,
+      SWING_TOUCH = 0.62;
+const SHIELD_MS = 8000, SHIELD_CD = 9000, SHIELD_AMT = 36;
+const STOMP_CD = 6000, STOMP_DMG = 12, STOMP_BAOTI = 600, STOMP_PULL = 0.06;
+const THORNS_MS = 4000, THORNS_CD = 10000, THORNS_RATE = 0.6;
+const CRUSH_CD = 16000, CRUSH_DMG = 34, CRUSH_SHIELD = 48, CRUSH_THORNS = 3000;
+const CRUSH_UP = 420, CRUSH_DOWN = 260, CRUSH_HOLD = 320,
+      CRUSH_TOTAL = CRUSH_UP + CRUSH_DOWN + CRUSH_HOLD;
 let bolts = [];
 
 const ROSTER = [
@@ -393,6 +422,44 @@ const ROSTER = [
       return m;
     })()
   }
+  ,{
+    id:'caiyunc', name:'蔡云丞', title:'呆子', style:'balance',
+    imgFacesRight: DEFAULT_FACES_RIGHT, extraFrames:['bead'],
+    moves: (()=>{
+      const m = makeMoves(STYLE.balance, ['拼豆弹','一把拼豆','换命','缓口气','差多少补多少']);
+      m.punch.fx = 'bead'; m.punch.range = 9999;
+      m.s1.fx = 'beads'; m.s1.dmg = 0; m.s1.cd = 6000; m.s1.range = 9999;
+      m.s2.fx = 'selfcost'; m.s2.dmg = 0; m.s2.cd = 5000; m.s2.range = 9999;
+      m.s3.fx = 'heal'; m.s3.dmg = 0; m.s3.cd = 8000; m.s3.range = 9999;
+      m.ult.fx = 'gap'; m.ult.dmg = 0; m.ult.cd = 14000; m.ult.range = 9999;
+      return m;
+    })()
+  }
+  ,{
+    id:'zhangtiany', name:'张天佑', title:'红温摆锤', style:'balance',
+    imgFacesRight: DEFAULT_FACES_RIGHT,
+    extraFrames:['swing_1','swing_2','swing_3','swing_4','swing_5'],
+    moves: (()=>{
+      const m = makeMoves(STYLE.balance, ['直拳','抡臂','红温','顶肘','俄罗斯大摆锤']);
+      m.punch.dmg = 5; m.s1.dmg = 9;
+      m.s2.fx = 'redhot'; m.s2.dmg = 0; m.s2.cd = REDHOT_CD; m.s2.range = 9999;
+      m.s3.dmg = 12; m.s3.knock = 0.22; m.s3.cd = 5000;
+      m.ult.fx = 'swing'; m.ult.dmg = 0; m.ult.cd = SWING_CD; m.ult.range = 9999;
+      return m;
+    })()
+  }
+  ,{
+    id:'yezih', name:'叶子淏', title:'铁壁', style:'tank',
+    imgFacesRight: DEFAULT_FACES_RIGHT,
+    moves: (()=>{
+      const m = makeMoves(STYLE.tank, ['铁拳','盾墙','重踏','荆棘反甲','泰山压顶']);
+      m.s1.fx = 'shield'; m.s1.dmg = 0; m.s1.cd = SHIELD_CD; m.s1.range = 9999;
+      m.s2.fx = 'stomp'; m.s2.dmg = STOMP_DMG; m.s2.cd = STOMP_CD; m.s2.range = 470;
+      m.s3.fx = 'thorns'; m.s3.dmg = 0; m.s3.cd = THORNS_CD; m.s3.range = 9999;
+      m.ult.fx = 'crush'; m.ult.dmg = CRUSH_DMG; m.ult.cd = CRUSH_CD; m.ult.range = 9999;
+      return m;
+    })()
+  }
 
 ];
 const BY_ID = Object.fromEntries(ROSTER.map(c=>[c.id,c]));
@@ -412,33 +479,42 @@ const DIR_ALIAS = {
   liny: ['liny','林烨','LINY'],
   huangniex: ['huangniex','黄聂祥','HUANGNIEX'],
   panzih: ['panzih','潘梓豪','PANZIH'],
-  jiangyic: ['jiangyic','蒋逸辰','JIANGYIC']
+  jiangyic: ['jiangyic','蒋逸辰','JIANGYIC'],
+  caiyunc: ['caiyunc','蔡云丞','CAIYUNC'],
+  zhangtiany: ['zhangtiany','张天佑','ZHANGTIANY'],
+  yezih: ['yezih','叶子淏','YEZIH']
 };
 let missingSet = new Set();
-ROSTER.forEach(c=>{ c.imgs = {}; c.imgDir = c.id; tryImgDir(c, 0); });
+ROSTER.forEach(c=>{
+  c.imgs = {}; c.imgDir = c.id;
+  tryImgDir(c, 0);
+});
 function tryImgDir(c, di){
   const list = DIR_ALIAS[c.id] || [c.id];
-  if(di >= list.length){ loadImgSet(c, c.id); return; }
+  if(di >= list.length){ loadFrames(c, c.id); return; }
   const d = list[di], p = new Image();
-  p.onload  = ()=>loadImgSet(c, d);
+  p.onload  = ()=>loadFrames(c, d);
   p.onerror = ()=>tryImgDir(c, di+1);
   p.src = 'assets/'+d+'/portrait'+FRAME_EXT;
 }
-function loadImgSet(c, d){
+function loadFrames(c, d){
   c.imgDir = d;
+  const base = 'assets/'+d+'/';
   allFrames(c).forEach(fn=>{
     const names = FRAME_ALIAS[fn] || [fn];
     let idx = 0;
-    c.imgs[fn] = undefined;
     const tryOne = ()=>{
       const nm = names[idx++];
       const img = new Image();
-      img.onload  = ()=>{ c.imgs[fn] = img; if(fn==='portrait'){ renderCards(); renderLobbyCards(); } };
+      img.onload = ()=>{
+        c.imgs[fn] = img;
+        if(fn==='portrait'){ renderCards(); renderLobbyCards(); }
+      };
       img.onerror = ()=>{
         if(idx < names.length) tryOne();
         else { c.imgs[fn] = null; missingSet.add(c.id+'/'+fn+FRAME_EXT); showMissing(); }
       };
-      img.src = 'assets/'+d+'/'+nm+FRAME_EXT;
+      img.src = base+nm+FRAME_EXT;
     };
     tryOne();
   });
@@ -453,7 +529,10 @@ function showMissing(){
   const parts = Object.entries(byChar).map(([id,list])=>{
     const c = BY_ID[id];
     const label = c ? c.name + '(' + (c.imgDir||id) + ')' : id;
-    const names = list.map(s=>s.split('/')[1]);
+    const names = list.map(s=>{
+      const p = s.split('/');
+      return (p.length>3 ? p[2]+'/' : '') + p[p.length-1].replace('（回退默认）','');
+    });
     return label + ' 差 ' + list.length + ' 张：' + names.slice(0,6).join('、') + (names.length>6 ? ' 等' : '');
   });
   el.textContent = '占位模式 · 缺图也能打：' + parts.join(' ｜ ');
@@ -542,20 +621,24 @@ if(window.visualViewport){
   visualViewport.addEventListener('scroll', ()=>{ resize(); syncOrientationUI(); });
 }
 
-let sel = { p1:ROSTER[0].id, p2:ROSTER[0].id };
+let sel = { p1:ROSTER[0].id, p2:ROSTER[0].id, l:ROSTER[0].id };
 function cardHTML(c, side){
   const pic = c.imgs['portrait'];
   const img = (pic instanceof Image) ? '<img class="pic" src="'+pic.src+'">'
                                      : '<div class="ph">'+(c.name ? c.name[0] : '?')+'</div>';
   return '<div class="card'+(sel[side]===c.id?' sel':'')+'" data-side="'+side+'" data-id="'+c.id+'">'+
-         img + '<div class="nm">'+c.name+'</div><div class="tt">'+c.title+'</div></div>';
+         img + '<div class="nm">'+c.name+'</div><div class="tt">'+c.title+'</div>'+
+         '</div>';
 }
 function renderCards(){
   ['p1','p2'].forEach(s=>{
     const box = document.getElementById(s==='p1'?'cards1':'cards2');
     box.innerHTML = ROSTER.map(c=>cardHTML(c,s)).join('');
-    box.querySelectorAll('.card').forEach(el=>el.onclick=()=>{
-      sel[s] = el.dataset.id; renderCards();
+    box.querySelectorAll('.card').forEach(el=>{
+      el.onclick=()=>{
+        sel[s] = el.dataset.id;
+        renderCards();
+      };
     });
   });
 }
@@ -682,14 +765,16 @@ function makeFighter(charId, side){
     stun:0, spray:null, chessCd:0, jumpOff:0, jumpV:0, crouch:false,
     backTurn:false, rollAng:0, rolling:false, baoti:0, vamp:0, morph:0, rage:0,
     breathe:0, regen:0, regenAcc:0, healWindow:0,
-    parry:0, bind:0, boltDot:0, boltDotT:0 };
+    parry:0, bind:0, boltDot:0, boltDotT:0, bindImg:null,
+    redhot:0, swing:0, swingT:0, swingAcc:0,
+    shield:0, shieldT:0, thorns:0, crush:0, crushT:0, crushDone:false, crushHold:0, lean:0 };
 }
 
 function chargeFor(f){
   if(!f || !f.move) return 0;
   const c = BY_ID[f.charId];
   if(f.move.fx==='bolt') return 600;
-  if(!c || !(c.imgs['ult_charge'] instanceof Image)) return 0;
+  if(!c || !(imgOf(f,'ult_charge') instanceof Image)) return 0;
   if(c.ultMode==='red' && f.move.key==='ult') return RED_CHARGE;
   if(f.move.fx==='morph') return MORPH_CHARGE;
   if(f.move.key==='ult') return 160;
@@ -700,6 +785,9 @@ function frameOf(f){
   const rm = BY_ID.shushu && BY_ID.shushu.imgs['rat_morph'];
   if(f.morph > 0 && rm instanceof Image) return 'rat_morph';
   if(f.state==='hurt') return 'hurt';
+  if(f.crushHold>0) return 'ult_hit';
+  if(f.crush>0) return f.crushT < CRUSH_UP+CRUSH_DOWN ? 'ult_charge' : 'ult_hit';
+  if(f.swing>0) return 'swing_'+(Math.floor(f.swingT/SWING_FRAME_MS)%SWING_FRAMES+1);
   if(f.state==='attack'){
     const m = f.move, t = f.t;
 
@@ -717,7 +805,7 @@ function frameOf(f){
       return 'ult_hit';
     }
     if(m.fx==='spray'){
-      const A = c.imgs['ult_charge'] ? 160 : 0;
+      const A = imgOf(f,'ult_charge') ? 160 : 0;
       if(t < A) return 'ult_charge';
       if(t < A+110) return 'atk_ready';
       return 'ult_hit';
@@ -731,18 +819,19 @@ function frameOf(f){
     if(t < D) return 'atk_ready';
     return 'idle_1';
   }
-  if(f.state!=='attack' && f.state!=='hurt' && f.jumpOff > 2 && c.imgs['jump'] instanceof Image) return 'jump';
-  if(f.state!=='attack' && f.crouch && c.imgs['crouch'] instanceof Image) return 'crouch';
-  if(f.state!=='attack' && f.vamp > 0 && c.imgs['ult_charge'] instanceof Image) return 'ult_charge';
-  if(f.baoti > 0 && c.imgs['ult_charge'] instanceof Image) return 'ult_charge';
+  if(f.state!=='attack' && f.state!=='hurt' && f.jumpOff > 2 && imgOf(f,'jump') instanceof Image) return 'jump';
+  if(f.state!=='attack' && f.crouch && imgOf(f,'crouch') instanceof Image) return 'crouch';
+  if(f.state!=='attack' && f.vamp > 0 && imgOf(f,'ult_charge') instanceof Image) return 'ult_charge';
+  if(f.baoti > 0 && imgOf(f,'ult_charge') instanceof Image) return 'ult_charge';
   const seq = f.moving ? ['walk_1','walk_2'] : ['idle_1','idle_2'];
   return seq[f.frameIdx % 2];
 }
 const ATK_DUR = f => {
   if(!f || !f.move) return 390;
   const c = BY_ID[f.charId];
+  if(f.move.fx==='crush') return CRUSH_TOTAL+40;
   if(f.move.fx==='bolt') return 600+110+200;
-  if(f.move.fx==='spray') return (c.imgs['ult_charge']?160:0)+110
+  if(f.move.fx==='spray') return (imgOf(f,'ult_charge')?160:0)+110
                                         + SPRAY_CFG.gap*SPRAY_CFG.count + 120;
   if(c.ultMode==='red' && f.move.key==='ult') return chargeFor(f)+110+420;
   return (chargeFor(f) > 0 ? chargeFor(f)+390 : 390);
@@ -780,8 +869,9 @@ function doAttack(f, other, k){
   const c = BY_ID[f.charId], m = c.moves[k];
   if(f.isClone && !(f.cloneAllow||['punch']).includes(k)) return;
   if(f.cd[k] > 0 || f.state==='hurt' || f.stun>0 || f.crouch) return;
-  if(f.breathe>0 || (f.regen>0 && k!=='punch')) return;
-  f.state='attack'; f.t=0; f.move=m; f.hitDone=false; f.cd[k]=m.cd; f.viewFrame=null; f.critDone=false;
+  if(f.state==='attack' && f.move && f.move.fx==='swing') return;
+  if(f.breathe>0 || f.swing>0 || (f.regen>0 && k!=='punch')) return;
+  f.state='attack'; f.t=0; f.move=m; f.hitDone=false; f.cd[k]=m.cd*((f.redhot>0 && k!=='ult')?0.5:1); f.viewFrame=null; f.critDone=false;
   if(m.fx==='hardeat'){
     f.baoti = Math.max(f.baoti, HARDEAT_MS);
     f.healWindow = HARDEAT_MS;
@@ -794,6 +884,10 @@ function doAttack(f, other, k){
   if(m.fx==='shadowstep'){
     f.x = Math.max(CHAR_W*0.45, Math.min(W-CHAR_W*0.45, f.x + f.facing*CHAR_W*0.85));
   }
+  if(m.fx==='crush'){
+    f.crush = CRUSH_TOTAL; f.crushT = 0; f.crushDone = false; f.hitDone = true;
+    f.jumpV = 0;
+  }
   if(k==='ult'){
     if(c.ultMode==='vamp') f.vamp = VAMP_MS;
     else if(c.ultMode!=='clone' && c.ultMode!=='regen' && m.fx!=='bolt') f.baoti = BAOTI_MS;
@@ -801,6 +895,7 @@ function doAttack(f, other, k){
 }
 function canDodge(f){ return f && f.jumpOff > CHAR_H*JUMP_CLEAR; }
 function canHurt(f){ return !!f && !(f.baoti > 0) && !(f.parry > 0); }
+function rageMul(f){ return f && f.redhot>0 ? 2 : 1; }
 const RANGE_SCALE = () => Math.max(W/1000, CHAR_W/200);
 function consumeParry(f, fromSide){
   if(!f || !(f.parry>0)) return false;
@@ -830,13 +925,42 @@ function realDmg(fromSide, victim, dmg){
     owner.hp = Math.min(owner.maxhp, owner.hp + dmg);
   }
 }
+function dealDamage(to, dmg, fromSide, opt){
+  if(!to) return 0;
+  opt = opt || {};
+  const before = to.hp;
+  let d = Math.max(0, dmg);
+  if(d>0 && to.shield>0){
+    const ab = Math.min(to.shield, d);
+    to.shield -= ab; d -= ab;
+    spawnMiss(to); flash = Math.max(flash, .08); shake = Math.max(shake, 3);
+  }
+  if(d>0){ d = Math.round(d); to.hp = Math.max(0, to.hp - d); }
+  const actual = before - to.hp;
+  if(actual>0){
+    const atk = fromSide==='p1' ? f1 : f2;
+    const dir = atk ? (Math.sign(to.x - atk.x) || 1) : 1;
+    to.lean = (to.lean||0) + 0.11*dir;
+  }
+  realDmg(fromSide, to, actual);
+  if(actual>0 && to.thorns>0 && !opt.noThorns && fromSide && fromSide!==to.side){
+    const atk = fromSide==='p1' ? f1 : f2;
+    if(atk && atk.hp>0){
+      const back = Math.max(1, Math.ceil(actual*THORNS_RATE));
+      dealDamage(atk, back, to.side, {noThorns:true});
+      spawnHit(atk,'spray'); flash = Math.max(flash, .10); shake = Math.max(shake, 5);
+      if(atk.hp<=0) finish(to);
+    }
+  }
+  return actual;
+}
 function updateRed(dt){
   if(!RED.on || !running || !RED.foe) return;
   RED.t += dt;
   while(RED.t >= RED_TICK){
     RED.t -= RED_TICK;
     if(consumeParry(RED.foe, RED.owner.side)) continue;
-    RED.foe.hp = Math.max(0, RED.foe.hp - RED_DMG);
+    dealDamage(RED.foe, RED_DMG, RED.owner.side);
     spawnMiss(RED.foe);
     flash = Math.max(flash, .12); shake = Math.max(shake, 3);
     if(RED.foe.hp<=0){ finish(RED.owner); endRed(); return; }
@@ -857,18 +981,22 @@ function landHit(a, b){
     }
   }
 
-  if(m.fx==='shot' || m.fx==='flashbang' || m.fx==='spray'){ triggerFx(a,b,m.fx); return; }
+  if(m.fx==='shot' || m.fx==='flashbang' || m.fx==='spray' ||
+     m.fx==='bead' || m.fx==='beads' || m.fx==='selfcost' || m.fx==='heal' || m.fx==='gap' ||
+     m.fx==='redhot' || m.fx==='swing' || m.fx==='shield' || m.fx==='thorns'){
+    triggerFx(a,b,m.fx); return;
+  }
   const omni = m.fx==='summon', rs = RANGE_SCALE();
   if(!omni && ((b.x-a.x)*a.facing < -10*rs || Math.abs(b.x-a.x) > m.range*rs)) return;
   if(!canHurt(b)){ guardFx(b, a.side); return; }
   const before = b.hp;
   let dmg = (m.key==='punch' && a.rage>0 && !a.isClone) ? m.dmg*2 : m.dmg;
+  dmg *= rageMul(a);
   if(a.isClone) dmg = Math.round(dmg*(a.dmgMul||0.5));
-  b.hp = Math.max(0, b.hp - dmg);
-  realDmg(a.side, b, before - b.hp);
+  dealDamage(b, dmg, a.side);
   if(m.fx==='red') startRed(a);
   if(m.fx==='morph'){ b.morph = MORPH_MS; flash = Math.max(flash,.35); }
-  if(m.fx==='bind'){ b.bind = BIND_MS; flash = Math.max(flash,.18); shake=Math.max(shake,4); return; }
+  if(m.fx==='bind'){ b.bind = BIND_MS; b.bindImg = imgOf(a,'chain'); flash = Math.max(flash,.18); shake=Math.max(shake,4); return; }
   if(m.fx==='triple') startCombo(a, b, 6, 3, COMBO_GAP);
   if(m.fx==='double') startCombo(a, b, DOUBLE_DMG, 2, DOUBLE_GAP);
   if(m.fx==='summon'){
@@ -883,6 +1011,15 @@ function landHit(a, b){
   flash = Math.max(flash, m.key==='ult' ? .55 : .22);
   if(m.key==='ult'){ shake = Math.max(shake, 24); }
   if(m.fx==='butt') spawnHit(b,'butt');
+  if(m.fx==='stomp'){
+    a.baoti = Math.max(a.baoti, STOMP_BAOTI);
+    b.vx = 0;
+    const dir = Math.sign(b.x - a.x) || a.facing;
+    const cur = Math.abs(b.x - a.x);
+    const target = Math.max(CHAR_W*0.48, cur - W*STOMP_PULL);
+    b.x = Math.max(CHAR_W*0.45, Math.min(W-CHAR_W*0.45, a.x + dir*target));
+    shake = Math.max(shake, 14); flash = Math.max(flash, .25);
+  }
   if(b.hp<=0) finish(a);
 }
 function finish(w){
@@ -965,8 +1102,7 @@ function updateChess(dt){
         if(!canHurt(target)){ guardFx(target, p.ownerSide); continue; }
         target.chessCd = cfg.hitGap;
         const before = target.hp;
-        target.hp = Math.max(0, target.hp - cfg.dmg);
-        realDmg(p.ownerSide, target, before - target.hp);
+        dealDamage(target, cfg.dmg, p.ownerSide);
         flash = Math.max(flash, .10); shake = Math.max(shake, 4);
         if(target.hp<=0) finish(p.ownerSide==='p1' ? f1 : f2);
       }
@@ -1073,14 +1209,84 @@ function updateCombos(dt){
     if(consumeParry(c.b, c.a.side)) continue;
     const before=c.b.hp;
     const d = c.a.isClone ? Math.round(c.dmg*(c.a.dmgMul||0.5)) : c.dmg;
-    c.b.hp = Math.max(0, c.b.hp - d);
-    realDmg(c.a.side, c.b, before - c.b.hp);
+    dealDamage(c.b, d, c.a.side);
     spawnHit(c.b,'spray'); shake=Math.max(shake,5); flash=Math.max(flash,.10);
     if(c.b.hp<=0) finish(c.a);
   }
   combos=combos.filter(c=>!c.done);
 }
 
+function updateCrush(dt){
+  const list = [f1,f2];
+  if(summon) list.push(summon);
+  clones.forEach(c=>list.push(c));
+  for(const f of list){
+    if(!f) continue;
+    if(f.lean) { f.lean *= Math.pow(0.93, dt/16); if(Math.abs(f.lean)<0.005) f.lean=0; }
+    f.crushHold = Math.max(0, (f.crushHold||0)-dt);
+    if(!(f.crush>0)){ f.crushDone=false; continue; }
+    const tgt = f.side==='p1' ? f2 : f1;
+    f.crushT += dt;
+    f.crush = Math.max(0, f.crush-dt);
+    const t = f.crushT, H = CHAR_H*0.95;
+    if(t < CRUSH_UP){
+      const p = t/CRUSH_UP;
+      f.jumpOff = H*Math.sin(p*Math.PI/2);
+      if(tgt && tgt.hp>0) f.x += (tgt.x-f.x)*Math.min(1, dt/90);
+    } else if(t < CRUSH_UP+CRUSH_DOWN){
+      const p = (t-CRUSH_UP)/CRUSH_DOWN;
+      f.jumpOff = H*Math.cos(p*Math.PI/2);
+      if(tgt && tgt.hp>0) f.x += (tgt.x-f.x)*Math.min(1, dt/60);
+    } else {
+      f.jumpOff = 0;
+      if(!f.crushDone){
+        f.crushDone = true; f.crushHold = 700;
+        if(tgt && tgt.hp>0){
+          const dir = Math.sign(tgt.x - f.x) || f.facing;
+          f.x = tgt.x - dir*CHAR_W*0.48;
+          if(!canHurt(tgt)) guardFx(tgt, f.side);
+          else {
+            dealDamage(tgt, CRUSH_DMG*rageMul(f), f.side);
+            tgt.lean = 0.34*dir;
+            tgt.vx += dir*0.62;
+            spawnHit(tgt,'spray');
+            if(tgt.hp<=0) finish(f);
+          }
+        }
+        f.shield = Math.min(60, f.shield + CRUSH_SHIELD); f.shieldT = SHIELD_MS;
+        f.thorns = Math.max(f.thorns, CRUSH_THORNS);
+        f.baoti  = Math.max(f.baoti, BAOTI_MS);
+        shake = Math.max(shake, 24); flash = Math.max(flash, .40);
+      }
+    }
+    f.x = Math.max(CHAR_W*0.45, Math.min(W-CHAR_W*0.45, f.x));
+    f.jumpV = 0;
+  }
+}
+function updateSwing(dt){
+  const list = [f1,f2];
+  if(summon) list.push(summon);
+  clones.forEach(c=>list.push(c));
+  for(const f of list){
+    if(!f || !(f.swing>0)) continue;
+    const tgt = f.side==='p1' ? f2 : f1;
+    if(!tgt || tgt.hp<=0) continue;
+    const touching = Math.abs(tgt.x - f.x) < CHAR_W*SWING_TOUCH
+                     && Math.abs(tgt.jumpOff - f.jumpOff) < CHAR_H*0.55;
+    if(!touching){ f.swingAcc = 0; continue; }
+    f.swingAcc += dt;
+    if(f.swingAcc < SWING_TICK) continue;
+    f.swingAcc -= SWING_TICK;
+    if(!canHurt(tgt)){ guardFx(tgt, f.side); continue; }
+    if(canDodge(tgt)){ spawnMiss(tgt); continue; }
+    if(consumeParry(tgt, f.side)) continue;
+    const before = tgt.hp;
+    dealDamage(tgt, SWING_DMG*rageMul(f), f.side);
+    spawnHit(tgt,'spray'); shake = Math.max(shake, 6); flash = Math.max(flash, .09);
+    tgt.vx += (tgt.x>=f.x?1:-1) * 0.06;
+    if(tgt.hp<=0) finish(f);
+  }
+}
 function updateRats(dt){
   for(const r of rats){
     r.t += dt; r.cd = Math.max(0, r.cd-dt); r.rot += dt*0.012;
@@ -1092,8 +1298,7 @@ function updateRats(dt){
       r.cd = RAT_CFG.gap;
       if(consumeParry(tgt, r.ownerSide)) continue;
       const before = tgt.hp;
-      tgt.hp = Math.max(0, tgt.hp - RAT_CFG.dmg);
-      realDmg(r.ownerSide, tgt, before - tgt.hp);
+      dealDamage(tgt, RAT_CFG.dmg, r.ownerSide);
       spawnHit(tgt,'spray'); shake = Math.max(shake, 4); flash = Math.max(flash, .07);
       if(tgt.hp<=0) finish(owner);
     }
@@ -1141,6 +1346,17 @@ function updateHitFx(dt){
   hitFx.forEach(p=>p.t += dt);
   hitFx = hitFx.filter(p=>p.t < p.life);
 }
+function dealRanged(a, b, dmg){
+  dmg *= rageMul(a);
+  if(!canHurt(b)){ guardFx(b, a.side); return; }
+  if(canDodge(b)){ spawnMiss(b); return; }
+  spawnHit(b,'shot');
+  const before = b.hp;
+  dealDamage(b, dmg, a.side);
+  b.vx += a.facing * 0.4;
+  shake = Math.max(shake, 9); flash = Math.max(flash, .18);
+  if(b.hp<=0) finish(a);
+}
 function triggerFx(a, b, kind){
   const m = a.move;
   if(kind==='shot'){
@@ -1149,8 +1365,7 @@ function triggerFx(a, b, kind){
     else {
       spawnHit(b,'shot');
       const before = b.hp;
-      b.hp = Math.max(0, b.hp - m.dmg);
-      realDmg(a.side, b, before - b.hp);
+      dealDamage(b, m.dmg*rageMul(a), a.side);
       b.vx += a.facing * 0.4;
       shake = Math.max(shake, 9); flash = Math.max(flash, .18);
       if(b.hp<=0) finish(a);
@@ -1165,32 +1380,71 @@ function triggerFx(a, b, kind){
   } else if(kind==='spray'){
     a.spray = { n:SPRAY_CFG.count, t:0, dmg:SPRAY_CFG.dmgPer, side:a.side };
     shake = Math.max(shake, 14); flash = Math.max(flash, .30);
+  } else if(kind==='bead'){
+    spawnBeads(a, 1, m.dmg);
+  } else if(kind==='beads'){
+    spawnBeads(a, BEAD_CFG.count, BEAD_CFG.dmg);
+  } else if(kind==='selfcost'){
+    const cost = Math.min(BEAD_CFG.cost, Math.max(0, a.hp-1));
+    a.hp -= cost; spawnHit(a,'spray');
+    dealRanged(a, b, BEAD_CFG.pay);
+  } else if(kind==='heal'){
+    const v = Math.min(BEAD_CFG.heal, a.maxhp - a.hp);
+    a.hp += v;
+    if(v>0) spawnHeal(a, Math.round(v));
+    flash = Math.max(flash, .12);
+  } else if(kind==='gap'){
+    const gap = Math.floor(a.maxhp - a.hp);
+    const half = (gap % 2) ? (gap-1)/2 : gap/2;
+    dealRanged(a, b, half + 5);
+  } else if(kind==='redhot'){
+    a.redhot = REDHOT_MS;
+    flash = Math.max(flash, .22); shake = Math.max(shake, 8);
+  } else if(kind==='shield'){
+    a.shield = Math.min(60, a.shield + SHIELD_AMT); a.shieldT = SHIELD_MS;
+    flash = Math.max(flash, .20); shake = Math.max(shake, 6);
+  } else if(kind==='thorns'){
+    a.thorns = THORNS_MS;
+    flash = Math.max(flash, .20); shake = Math.max(shake, 6);
+  } else if(kind==='swing'){
+    a.swing = SWING_MS; a.swingT = 0; a.swingAcc = 0;
+    a.state = 'idle'; a.t = 0; a.move = null;
+    flash = Math.max(flash, .34); shake = Math.max(shake, 18);
   }
 }
+function spawnBeads(owner, n, dmg){
+  const img = imgOf(owner,'bead');
+  for(let i=0;i<n;i++){
+    bolts.push({ x:owner.x + owner.facing*CHAR_W*(0.22 + i*BEAD_CFG.gap), dir:owner.facing,
+      side:owner.side, life:BOLT_LIFE, img, bead:true, dmg,
+      r:CHAR_W*BEAD_CFG.r, v:BOLT_SPEED*(1+i*0.02) });
+  }
+  shake = Math.max(shake, n>1?9:4); flash = Math.max(flash, n>1?.14:.06);
+}
 function spawnBolt(owner){
-  const img = BY_ID.jiangyic.imgs['bolt'];
+  const img = imgOf(owner,'bolt');
   bolts.push({ x:owner.x + owner.facing*CHAR_W*0.22, dir:owner.facing,
-    side:owner.side, life:BOLT_LIFE, img });
+    side:owner.side, life:BOLT_LIFE, img, dot:true });
   flash = Math.max(flash,.30); shake = Math.max(shake, 10);
 }
 function updateBolts(dt){
-  const c = BY_ID.jiangyic;
   for(const o of bolts){
     o.life -= dt;
-    o.x += o.dir * BOLT_SPEED * dt;
+    o.x += o.dir * (o.v||BOLT_SPEED) * dt;
     const tgt = o.side==='p1' ? f2 : f1;
-    if(tgt && tgt.hp>0 && !o.hit && Math.abs(tgt.x-o.x) < (CHAR_W*BOLT_R + CHAR_W*0.30)
-       && (tgt.x-o.x)*o.dir > -CHAR_W*0.55){
+    const rr = o.r || CHAR_W*BOLT_R;
+    if(tgt && tgt.hp>0 && !o.hit && Math.abs(tgt.x-o.x) < (rr + CHAR_W*0.30)
+       && (tgt.x-o.x)*o.dir > -CHAR_W*(o.bead?1.1:0.55)){
       o.hit = true; o.life = 0;
       if(!canHurt(tgt)) guardFx(tgt, o.side);
       else if(tgt.jumpOff > CHAR_H*0.30) spawnMiss(tgt);
       else {
         const before=tgt.hp;
-        tgt.hp = Math.max(0, tgt.hp - BOLT_HIT_DMG);
-        realDmg(o.side, tgt, before-tgt.hp);
-        spawnHit(tgt,'shot'); shake=Math.max(shake,9); flash=Math.max(flash,.20);
-        if(tgt.hp>0) tgt.boltDot = 1800;
-        else finish(o.side==='p1'?f1:f2);
+        const dmg = (o.dmg!=null) ? o.dmg : BOLT_HIT_DMG;
+        dealDamage(tgt, dmg, o.side);
+        spawnHit(tgt,'shot'); shake=Math.max(shake, o.bead?5:9); flash=Math.max(flash, o.bead?.10:.20);
+        if(o.dot && tgt.hp>0) tgt.boltDot = 1800;
+        else if(tgt.hp<=0) finish(o.side==='p1'?f1:f2);
       }
     }
     if(o.x < -CHAR_W || o.x > W+CHAR_W) o.life = 0;
@@ -1200,9 +1454,33 @@ function updateBolts(dt){
 function drawBolts(){
   const t = fxT/1000;
   for(const o of bolts){
-    const img = o.img, x=VIEW.x(o.x), y=GROUND-CHAR_H*0.48, r=CHAR_W*BOLT_R;
+    const img = o.img, x=VIEW.x(o.x), y=GROUND-CHAR_H*0.48, r=o.r||CHAR_W*BOLT_R;
     const dir = VIEW.face(o.dir), pulse = 1 + Math.sin(t*9)*0.06;
     ctx.save();
+    if(o.bead){
+      if(img instanceof Image){
+        ctx.drawImage(img, x-r, y-r, r*2, r*2);
+      } else {
+        ctx.save(); ctx.translate(x,y);
+        ctx.rotate(Math.sin(t*7 + x*0.01)*0.22);
+        const g=ctx.createLinearGradient(-r,-r,r,r);
+        g.addColorStop(0,'#ffe6a0'); g.addColorStop(.5,'#ff9f43'); g.addColorStop(1,'#d35400');
+        ctx.fillStyle=g;
+        const q=r*0.32;
+        ctx.beginPath();
+        ctx.moveTo(-r+q,-r); ctx.lineTo(r-q,-r); ctx.quadraticCurveTo(r,-r,r,-r+q);
+        ctx.lineTo(r,r-q); ctx.quadraticCurveTo(r,r,r-q,r);
+        ctx.lineTo(-r+q,r); ctx.quadraticCurveTo(-r,r,-r,r-q);
+        ctx.lineTo(-r,-r+q); ctx.quadraticCurveTo(-r,-r,-r+q,-r);
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle='rgba(255,255,255,.65)'; ctx.lineWidth=Math.max(1,r*0.13);
+        ctx.stroke();
+        ctx.fillStyle='rgba(90,40,0,.55)'; ctx.beginPath(); ctx.arc(0,0,r*0.30,0,Math.PI*2); ctx.fill();
+        ctx.fillStyle='rgba(255,255,255,.75)'; ctx.beginPath(); ctx.arc(-r*0.34,-r*0.36,r*0.16,0,Math.PI*2); ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore(); continue;
+    }
     for(let i=4;i>=1;i--){
       const tx = x - dir*i*CHAR_W*0.105, rr = r*(0.86-i*0.14);
       ctx.globalAlpha = 0.22*(1-i/5);
@@ -1249,7 +1527,7 @@ function drawBind(f){
   const t = fxT/1000, fade = Math.min(1, f.bind/350);
   const x = VIEW.x(f.x), gy = GROUND - f.jumpOff;
   const top = gy - CHAR_H*0.88, bot = gy - CHAR_H*0.05;
-  const hw = CHAR_W*0.40, img = BY_ID.jiangyic && BY_ID.jiangyic.imgs['chain'];
+  const hw = CHAR_W*0.40, img = f.bindImg || (BY_ID.jiangyic && BY_ID.jiangyic.imgs['chain']);
   ctx.save();
   if(img instanceof Image){
     const k = Math.min(CHAR_W*1.45/img.width, CHAR_H*0.98/img.height);
@@ -1307,8 +1585,7 @@ function updateSpray(dt){
       if(!canHurt(tgt)){ guardFx(tgt, s.side); continue; }
       spawnHit(tgt,'spray');
       const before = tgt.hp;
-      tgt.hp = Math.max(0, tgt.hp - s.dmg);
-      realDmg(s.side, tgt, before - tgt.hp);
+      dealDamage(tgt, s.dmg, s.side);
       tgt.vx += (s.side==='p1'?1:-1) * 0.12;
       shake = Math.max(shake, 5); flash = Math.max(flash, .05);
       if(tgt.hp<=0){ finish(s.side==='p1'?f1:f2); f.spray=null; return; }
@@ -1337,6 +1614,7 @@ function backToMenu(){
 
 function update(dt, now){
   fxT += dt;
+  updateCrush(dt);
   updateRed(dt);
   if(summon){ summonLife -= dt; if(summonLife<=0) clearSummon(); }
   clones.forEach(c=>{
@@ -1355,10 +1633,17 @@ function update(dt, now){
     const other = (isSum||isCl) ? (f.side==='p1'?f2:f1) : (f===f1?f2:f1);
     let inp = isSum ? summonInput() : isCl ? cloneInput(f) : inputFor(f===f1?0:1);
     if(f.breathe>0) inp = {x:0,y:0,jump:false,crouch:false,turn:false,acts:[]};
+    if(f.swing>0) inp = {x:inp.x,y:inp.y,jump:inp.jump,crouch:inp.crouch,turn:inp.turn,acts:[]};
     if(f.bind>0) inp = {x:0,y:0,jump:false,crouch:false,turn:false,acts:inp.acts.slice()};
 
     MOVE_ORDER.forEach(k=> f.cd[k] = Math.max(0, f.cd[k]-dt));
     f.baoti = Math.max(0, (f.baoti||0)-dt);
+    f.redhot = Math.max(0, (f.redhot||0)-dt);
+    f.swing  = Math.max(0, (f.swing||0)-dt);
+    f.shieldT = Math.max(0, (f.shieldT||0)-dt);
+    if(f.shieldT===0) f.shield = 0;
+    f.thorns = Math.max(0, (f.thorns||0)-dt);
+    if(f.swing>0) f.swingT += dt;
     f.vamp  = Math.max(0, (f.vamp||0)-dt);
     f.morph = Math.max(0, (f.morph||0)-dt);
     f.rage  = Math.max(0, (f.rage||0)-dt);
@@ -1371,7 +1656,7 @@ function update(dt, now){
         f.boltDotT -= BOLT_DOT_GAP;
         if(consumeParry(f, f.side==='p1'?'p2':'p1')) { f.boltDot=0; break; }
         const v=Math.min(BOLT_DOT_DMG, f.hp);
-        f.hp -= v; spawnHit(f,'spray');
+        dealDamage(f, v, f.side==='p1'?'p2':'p1'); spawnHit(f,'spray');
         if(f.hp<=0){ finish(f.side==='p1'?f2:f1); break; }
       }
     } else f.boltDotT = 0;
@@ -1394,7 +1679,7 @@ function update(dt, now){
       }
     }
 
-    if(f.jumpOff > 0){
+    if(f.jumpOff > 0 && !(f.crush>0)){
       f.jumpOff += f.jumpV*dt;
       f.jumpV -= JUMP_G*dt;
       if(f.jumpOff <= 0){ f.jumpOff = 0; f.jumpV = 0; }
@@ -1451,11 +1736,11 @@ function update(dt, now){
       if(inp.jump) doJump(f);
       if(!f.crouch) inp.acts.forEach(k=>doAttack(f, other, k));
       if(f.state==='idle'){
-        f.x += inp.x * f.speed * dt * (W/1000) * (f.crouch ? CROUCH_SPEED : 1);
+        f.x += inp.x * f.speed * (f.redhot>0?2:1) * dt * (W/1000) * (f.crouch ? CROUCH_SPEED : 1);
         f.moving = Math.abs(inp.x) > 0.15;
       }
       const c0 = BY_ID[f.charId];
-      f.rolling = f.crouch && f.moving && (c0.imgs['crouch'] instanceof Image);
+      f.rolling = f.crouch && f.moving && (imgOf(f,'crouch') instanceof Image);
       if(f.rolling) f.rollAng += Math.sign(inp.x) * dt * 0.022;
       else f.rollAng = 0;
     }
@@ -1476,6 +1761,7 @@ function update(dt, now){
   }
   updateChess(dt);
   updateSpray(dt);
+  updateSwing(dt);
   updateRats(dt);
   updateCombos(dt);
   updateBolts(dt);
@@ -1491,17 +1777,49 @@ const PLACEHOLDER = {
 };
 function drawFighter(f){
   const c = BY_ID[f.charId], fn = frameOf(f);
-  const img = (fn==='rat_morph' && BY_ID.shushu) ? BY_ID.shushu.imgs['rat_morph'] : c.imgs[fn];
+  const img = (fn==='rat_morph' && BY_ID.shushu) ? BY_ID.shushu.imgs['rat_morph'] : imgOf(f,fn);
   const bodyH = CHAR_H*0.78;
   ctx.save();
   if(f.isClone) ctx.globalAlpha = 0.55;
   ctx.translate(VIEW.x(f.x), GROUND - f.jumpOff);
+  if(f.lean) ctx.rotate(f.lean);
+  if(f.shield>0){
+    const a = 0.22 + Math.sin(fxT/160)*0.08;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(90,200,255,'+a.toFixed(2)+')';
+    ctx.lineWidth = Math.max(2, CHAR_W*0.045);
+    ctx.beginPath(); ctx.ellipse(0, -CHAR_H*0.42, CHAR_W*0.52, CHAR_H*0.50, 0, 0, Math.PI*2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(190,240,255,'+(a*1.4).toFixed(2)+')';
+    ctx.lineWidth = Math.max(1, CHAR_W*0.018);
+    ctx.beginPath(); ctx.ellipse(0, -CHAR_H*0.42, CHAR_W*0.60, CHAR_H*0.58, 0, 0, Math.PI*2); ctx.stroke();
+    ctx.restore();
+  }
+  if(f.thorns>0){
+    ctx.save(); ctx.translate(0,-CHAR_H*0.42);
+    const R = CHAR_W*0.55, n = 10;
+    ctx.fillStyle = 'rgba(255,190,80,'+(0.55+Math.sin(fxT/90)*0.20).toFixed(2)+')';
+    for(let i=0;i<n;i++){
+      const ang = i*Math.PI*2/n + fxT/2400;
+      ctx.save(); ctx.rotate(ang);
+      ctx.beginPath(); ctx.moveTo(-CHAR_W*0.05, -R); ctx.lineTo(CHAR_W*0.05, -R);
+      ctx.lineTo(0, -(R+CHAR_H*0.10)); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+  if(f.redhot>0){
+    const a = 0.30 + Math.sin(fxT/110)*0.10;
+    const g = ctx.createRadialGradient(0,-CHAR_H*0.40,CHAR_W*0.10, 0,-CHAR_H*0.40,CHAR_W*0.75);
+    g.addColorStop(0,'rgba(255,70,45,'+a.toFixed(2)+')');
+    g.addColorStop(1,'rgba(255,60,30,0)');
+    ctx.fillStyle=g; ctx.beginPath(); ctx.arc(0,-CHAR_H*0.40,CHAR_W*0.75,0,Math.PI*2); ctx.fill();
+  }
   const flip = VIEW.face(f.facing)===-1;
 
   const faceRight = c.imgFacesRight ?? DEFAULT_FACES_RIGHT;
   const mirrored = (flip === !!faceRight);
   if(mirrored) ctx.scale(-1,1);
-  if(f.crouch && !(c.imgs['crouch'] instanceof Image)) ctx.scale(1, CROUCH_SCALE);
+  if(f.crouch && !(imgOf(f,'crouch') instanceof Image)) ctx.scale(1, CROUCH_SCALE);
 
   if(f.state==='hurt') ctx.rotate(-0.06*VIEW.face(f.facing));
 
@@ -1691,6 +2009,8 @@ function statusText(f){
   if(f.regen>0) return '回气 ' + (f.regen/1000).toFixed(1) + 's · 只可普攻';
   if(f.breathe>0) return '调息 ' + (f.breathe/1000).toFixed(1) + 's';
   if(f.parry>0) return '招架 · 下次伤害免疫';
+  if(f.shield>0) return '盾 ' + Math.round(f.shield) + (f.thorns>0 ? ' · 反甲 '+(f.thorns/1000).toFixed(1)+'s' : '');
+  if(f.thorns>0) return '反甲 ' + (f.thorns/1000).toFixed(1) + 's';
   if(f.bind>0) return '束缚 ' + (f.bind/1000).toFixed(1) + 's · 只可出招';
   return '';
 }
@@ -1924,7 +2244,6 @@ function onCmd(m){
     });
   }
 }
-sel.l = ROSTER[0].id;
 function renderLobbyCards(){
   const box = document.getElementById('cardsL');
   box.innerHTML = ROSTER.map(c=>{
@@ -1932,10 +2251,14 @@ function renderLobbyCards(){
     const img = (pic instanceof Image) ? '<img class="pic" src="'+pic.src+'">'
                                        : '<div class="ph">'+(c.name?c.name[0]:'?')+'</div>';
     return '<div class="card'+(sel.l===c.id?' sel':'')+'" data-id="'+c.id+'">'+
-           img+'<div class="nm">'+c.name+'</div><div class="tt">'+c.title+'</div></div>';
+           img+'<div class="nm">'+c.name+'</div><div class="tt">'+c.title+'</div>'+
+           '</div>';
   }).join('');
-  box.querySelectorAll('.card').forEach(el=>el.onclick=()=>{
-    sel.l = el.dataset.id; renderLobbyCards();
+  box.querySelectorAll('.card').forEach(el=>{
+    el.onclick=()=>{
+      sel.l = el.dataset.id;
+      renderLobbyCards();
+    };
   });
 }
 document.getElementById('netBtn').onclick = ()=>{

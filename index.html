@@ -132,7 +132,7 @@
 
   <div id="menu">
     <h1>班 级 格 斗</h1>
-    <div class="sub">LOCAL 2P · 联机对战 · 翻滚越人 v12 · 人机对战 · 十二角色 · 大招霸体 · 红色领域 · 老鼠吸血 · 唤影召唤 · 影分身 · 回气续航 · 角色可重复选</div>
+    <div class="sub">LOCAL 2P · 联机对战 · 翻滚越人 v12 · 人机对战 · 十四角色 · 臭水爆炸 · 大招霸体 · 红色领域 · 老鼠吸血 · 唤影召唤 · 影分身 · 回气续航 · 角色可重复选</div>
     <div class="pick-row">
       <div class="pick-col p1"><h2>我方 / 1P</h2><div class="cards" id="cards1"></div></div>
       <div class="pick-col p2"><h2>对方 / 2P</h2><div class="cards" id="cards2"></div></div>
@@ -178,6 +178,18 @@
       技能一「盾墙」：获得 <b>36 点护盾</b>持续 8 秒（冷却 9 秒），挨打先扣盾，血条下显示「盾 36」<br>
       技能二「重踏」：范围 12 伤害 + 把对面拽近 + 自己 0.6 秒霸体（冷却 6 秒）<br>
       技能三「荆棘反甲」：<b>4 秒</b>内受到实际伤害反弹 60%（冷却 10 秒），不会互相套娃<br>
+      林子豪（地铁迷）：普攻「摆闸」5；技能一「进站冲撞」9 伤害带小前冲；技能三「急刹车」：<b>先播蓄力图往前冲一段（带冲刺速度线）</b>，到点才播急刹车图打出 12 伤害 + 大击退<br>
+      技能二「小地铁」：放出一节小车厢朝面向方向慢慢开（冷却 7 秒），碰到对面每 0.42 秒掉 3 血，<b>跳起来能躲</b><br>
+      大招「末班地铁」：整列地铁从背后驶入、朝面向方向开过全屏（冷却 16 秒），命中 34 伤害 + 大击退，<b>跳起来能躲</b><br>
+      列车快开到对面时（<b>撞到人之前</b>）游戏<b>自己合成到站音</b>：先「叮咚」报站铃，再用系统语音说「地铁到站了」，<b>不用准备任何 MP3</b>、不占文件数<br>
+      想换成自己录的也行：<b>arrive.mp3</b> 通用 / <b>arrive_big.mp3</b> 大招 / <b>arrive_mini.mp3</b> 二技能，放 <b>assets/linzih/</b> 自动覆盖合成音，静默加载不算缺图<br>
+      有 <b>train.png</b> 时按<b>整张图原始比例完整绘制</b>（不裁不压扁，太宽会等比收到屏内、车头自动朝行进方向）；不拍则代码画 4 节车厢。大列车正常比例，小列车整体缩小一半<br>
+      邱启睿（启瓶者）：普攻「扶镜」5；技能一「拧盖」8 伤害（冷却 4 秒）；技能二「睿视」让对面 2 秒「被看穿」，期间每下多打 3<br>
+      技能三「攒臭水」（冷却 6 秒）：每放一次在身边多一瓶<b>绕着自己转圈</b>的臭水，<b>上限 5 瓶</b>，攒满 5 瓶全部亮起来<br>
+      大招「臭水爆炸」：拿着<b>两瓶臭水</b>播蓄力图，<b>整个屏幕渐渐泛白</b>，白到极点直接爆炸，<b>全程不会被打断</b>（血照掉、状态不切）<br>
+      伤害按现有瓶数算：<b>每瓶我方扣 5、对方扣 10</b>（5 瓶即 25 / 50），没有大招伤害图，全屏白就是伤害表现，冷却 15 秒<br>      白到极点<b>先扣对面、自己最后扣</b>：对面一旦被炸没就立刻结算，自己不再扣；两边都只剩 1 血时邱启睿活下来<br>
+      臭水贴图 <b>stink.png</b>（<b>bottle.png</b> / <b>choushui.png</b> 也认）放 <b>assets/qiuqir/</b>，静默加载不算缺图；没拍会自己画小瓶子<br>
+
       大招「泰山压顶」：<b>先跳起来</b>，落点自动锁定对面（躲到哪就落到哪，无法靠走位/跳跃躲开），<b>落地时播大招图</b>并造成 34 伤害、把人打偏一边（挨打也会歪一下），同时 <b>48 护盾 + 3 秒反甲 + 1.6 秒霸体</b>，冷却 16 秒
     </div>
   </div>
@@ -319,7 +331,19 @@ const THORNS_MS = 4000, THORNS_CD = 10000, THORNS_RATE = 0.6;
 const CRUSH_CD = 16000, CRUSH_DMG = 34, CRUSH_SHIELD = 48, CRUSH_THORNS = 3000;
 const CRUSH_UP = 420, CRUSH_DOWN = 260, CRUSH_HOLD = 320,
       CRUSH_TOTAL = CRUSH_UP + CRUSH_DOWN + CRUSH_HOLD;
-let bolts = [];
+const STINK_MAX = 5, STINK_SELF = 5, STINK_FOE = 10;   // 一瓶：我方 5 / 对方 10
+const STINK_WHITE_MS = 1800, STINK_BLAST_MS = 420;     // 渐白 / 白到极点爆炸
+const STINK_CD = 15000, STINK_BOTTLE_CD = 6000, SEE_MS = 2000, SEE_BONUS = 3;
+const STINK_ORBIT_SPEED = 0.0026;
+const TRAIN_LEN = 2.8, TRAIN_SCALE = 0.5;   // 小列车＝大列车整体缩小一半
+const TRAIN_NOSE_RIGHT = false;              // train.png 车头朝左；改 true 即车头朝右
+const TRAIN_BIG = { speed:0.78, life:1600, dmg:34, gap:0, knock:0.52 };
+const TRAIN_MINI = { speed:0.30, life:2600, dmg:3, gap:420, knock:0.12 };
+const SUBWAY_CD = 16000, MINITRAIN_CD = 7000;
+const ARRIVE_VOL = 0.7, ARRIVE_LEAD = 1.5;   // 到站音量 / 车头提前量(身位)：命中前就报站
+const BRAKE_DASH = 600, BRAKE_HOLD = 420, BRAKE_TOTAL = BRAKE_DASH + BRAKE_HOLD,
+      BRAKE_SPAN = 2.4;
+let bolts = [], trains = [];
 
 const ROSTER = [
   {
@@ -460,14 +484,39 @@ const ROSTER = [
       return m;
     })()
   }
+  ,{
+    id:'linzih', name:'林子豪', title:'地铁迷', style:'balance',
+    imgFacesRight: DEFAULT_FACES_RIGHT,
+    moves: (()=>{
+      const m = makeMoves(STYLE.balance, ['摆闸','进站冲撞','小地铁','急刹车','末班地铁']);
+      m.s1.fx = 'dash';
+      m.s3.fx = 'brake'; m.s3.dmg = 12; m.s3.knock = 0.38;
+      m.s2.fx = 'minitrain'; m.s2.dmg = 0; m.s2.cd = MINITRAIN_CD; m.s2.range = 9999;
+      m.ult.fx = 'subway'; m.ult.dmg = 0; m.ult.cd = SUBWAY_CD; m.ult.range = 9999;
+      return m;
+    })()
+  }
+  ,{
+    id:'qiuqir', name:'邱启睿', title:'启瓶者', style:'balance',
+    imgFacesRight: DEFAULT_FACES_RIGHT,
+    moves: (()=>{
+      const m = makeMoves(STYLE.balance, ['扶镜','拧盖','睿视','攒臭水','臭水爆炸']);
+      m.s1.fx = 'shot'; m.s1.dmg = 8; m.s1.cd = 4000;
+      m.s2.fx = 'qisee'; m.s2.dmg = 0; m.s2.cd = 6000;
+      m.s3.fx = 'stinkbottle'; m.s3.dmg = 0; m.s3.cd = STINK_BOTTLE_CD;
+      m.ult.fx = 'choublast'; m.ult.frame = 'ult_charge'; m.ult.dmg = 0;
+      m.ult.cd = STINK_CD; m.ult.range = 9999;
+      return m;
+    })()
+  }
 
 ];
 const BY_ID = Object.fromEntries(ROSTER.map(c=>[c.id,c]));
 
 function allFrames(c){
-  return ['portrait','idle_1','idle_2','walk_1','walk_2','hurt','atk_ready',
+  return [...new Set(['portrait','idle_1','idle_2','walk_1','walk_2','hurt','atk_ready',
           ...MOVE_ORDER.map(k=>c.moves[k].frame), 'ult_charge', 'jump', 'crouch',
-          ...(c.extraFrames||[])];
+          ...(c.extraFrames||[])])];
 }
 
 const DIR_ALIAS = {
@@ -482,7 +531,9 @@ const DIR_ALIAS = {
   jiangyic: ['jiangyic','蒋逸辰','JIANGYIC'],
   caiyunc: ['caiyunc','蔡云丞','CAIYUNC'],
   zhangtiany: ['zhangtiany','张天佑','ZHANGTIANY'],
-  yezih: ['yezih','叶子淏','YEZIH']
+  yezih: ['yezih','叶子淏','YEZIH'],
+  linzih: ['linzih','林子豪','LINZIH'],
+  qiuqir: ['qiuqir','邱启睿','QIUQIR']
 };
 let missingSet = new Set();
 ROSTER.forEach(c=>{
@@ -518,6 +569,32 @@ function loadFrames(c, d){
     };
     tryOne();
   });
+  if(c.id==='linzih'){
+    const im = new Image();
+    im.onload = ()=>{ c.trainImg = im; };
+    im.onerror = ()=>{ c.trainImg = null; };
+    im.src = base+'train.png';
+    [['arrive.mp3','arrive'], ['arrive_big.mp3','arriveBig'], ['arrive_mini.mp3','arriveMini']].forEach(([nm,key])=>{
+      const a = new Audio();
+      a.preload = 'auto';
+      a.addEventListener('canplaythrough', ()=>{ c[key] = a; }, {once:true});
+      a.addEventListener('error', ()=>{}, {once:true});
+      a.src = base+nm;
+      a.load();
+    });
+  }
+  if(c.id==='qiuqir'){
+    const names = ['stink.png','bottle.png','choushui.png'];
+    let di = 0;
+    const tryStink = ()=>{
+      if(di >= names.length){ c.stinkImg = null; return; }
+      const nm = names[di++], im = new Image();
+      im.onload = ()=>{ c.stinkImg = im; };
+      im.onerror = tryStink;
+      im.src = base+nm;
+    };
+    tryStink();
+  }
 }
 function showMissing(){
   const el = document.getElementById('missing');
@@ -767,13 +844,17 @@ function makeFighter(charId, side){
     breathe:0, regen:0, regenAcc:0, healWindow:0,
     parry:0, bind:0, boltDot:0, boltDotT:0, bindImg:null,
     redhot:0, swing:0, swingT:0, swingAcc:0,
-    shield:0, shieldT:0, thorns:0, crush:0, crushT:0, crushDone:false, crushHold:0, lean:0 };
+    shield:0, shieldT:0, thorns:0, crush:0, crushT:0, crushDone:false, crushHold:0, lean:0,
+    brake:0, brakeT:0, brakeDone:false, brakeX0:0, brakeTarget:0,
+    stink:0, stinkAng:0, seen:0,
+    white:0, whiteT:0, whiteBoom:false, whiteN:0 };
 }
 
 function chargeFor(f){
   if(!f || !f.move) return 0;
   const c = BY_ID[f.charId];
   if(f.move.fx==='bolt') return 600;
+  if(f.move.fx==='choublast') return STINK_WHITE_MS;
   if(!c || !(imgOf(f,'ult_charge') instanceof Image)) return 0;
   if(c.ultMode==='red' && f.move.key==='ult') return RED_CHARGE;
   if(f.move.fx==='morph') return MORPH_CHARGE;
@@ -784,8 +865,10 @@ function frameOf(f){
   const c = BY_ID[f.charId];
   const rm = BY_ID.shushu && BY_ID.shushu.imgs['rat_morph'];
   if(f.morph > 0 && rm instanceof Image) return 'rat_morph';
+  if(f.white>0) return 'ult_charge';   // 拿着两瓶臭水渐白，不请求 ult_hit
   if(f.state==='hurt') return 'hurt';
   if(f.crushHold>0) return 'ult_hit';
+  if(f.brake>0) return f.brakeT < BRAKE_DASH ? 'ult_charge' : (f.move && f.move.frame) || 'skill_3';
   if(f.crush>0) return f.crushT < CRUSH_UP+CRUSH_DOWN ? 'ult_charge' : 'ult_hit';
   if(f.swing>0) return 'swing_'+(Math.floor(f.swingT/SWING_FRAME_MS)%SWING_FRAMES+1);
   if(f.state==='attack'){
@@ -830,6 +913,8 @@ const ATK_DUR = f => {
   if(!f || !f.move) return 390;
   const c = BY_ID[f.charId];
   if(f.move.fx==='crush') return CRUSH_TOTAL+40;
+  if(f.move.fx==='brake') return BRAKE_TOTAL+40;
+  if(f.move.fx==='choublast') return STINK_WHITE_MS+STINK_BLAST_MS+40;
   if(f.move.fx==='bolt') return 600+110+200;
   if(f.move.fx==='spray') return (imgOf(f,'ult_charge')?160:0)+110
                                         + SPRAY_CFG.gap*SPRAY_CFG.count + 120;
@@ -852,7 +937,7 @@ function beginBattle(role, id1, id2){
   tryLockLandscape();
   document.getElementById('againBtn').style.display='block';
   AI.next=0; AI.hold=null;
-  bolts=[];
+  bolts=[]; trains=[];
   f1 = makeFighter(id1,'p1'); f2 = makeFighter(id2,'p2');
   f1.x = W*0.30; f2.x = W*0.70;
   initPad('pad1','p1',BY_ID[NET.selfIdx===0?id1:id2]); initPad('pad2','p2',BY_ID[id2]);
@@ -868,7 +953,7 @@ function beginBattle(role, id1, id2){
 function doAttack(f, other, k){
   const c = BY_ID[f.charId], m = c.moves[k];
   if(f.isClone && !(f.cloneAllow||['punch']).includes(k)) return;
-  if(f.cd[k] > 0 || f.state==='hurt' || f.stun>0 || f.crouch) return;
+  if(f.cd[k] > 0 || f.state==='hurt' || f.stun>0 || f.crouch || f.brake>0 || f.crush>0 || f.white>0) return;
   if(f.state==='attack' && f.move && f.move.fx==='swing') return;
   if(f.breathe>0 || f.swing>0 || (f.regen>0 && k!=='punch')) return;
   f.state='attack'; f.t=0; f.move=m; f.hitDone=false; f.cd[k]=m.cd*((f.redhot>0 && k!=='ult')?0.5:1); f.viewFrame=null; f.critDone=false;
@@ -888,6 +973,20 @@ function doAttack(f, other, k){
     f.crush = CRUSH_TOTAL; f.crushT = 0; f.crushDone = false; f.hitDone = true;
     f.jumpV = 0;
   }
+  if(m.fx==='choublast'){
+    f.white = STINK_WHITE_MS + STINK_BLAST_MS;
+    f.whiteT = 0; f.whiteBoom = false;
+    f.whiteN = Math.min(STINK_MAX, f.stink||0);   // 伤害取决于现有臭水瓶数
+    f.hitDone = true;
+    flash = Math.max(flash, .10); shake = Math.max(shake, 6);
+  }
+  if(m.fx==='brake'){
+    f.brake = BRAKE_TOTAL; f.brakeT = 0; f.brakeDone = false;
+    f.brakeX0 = f.x;
+    f.brakeTarget = Math.max(CHAR_W*0.45, Math.min(W-CHAR_W*0.45,
+                             f.x + f.facing*CHAR_W*BRAKE_SPAN));
+    f.hitDone = true; f.vx = 0;
+  }
   if(k==='ult'){
     if(c.ultMode==='vamp') f.vamp = VAMP_MS;
     else if(c.ultMode!=='clone' && c.ultMode!=='regen' && m.fx!=='bolt') f.baoti = BAOTI_MS;
@@ -895,6 +994,7 @@ function doAttack(f, other, k){
 }
 function canDodge(f){ return f && f.jumpOff > CHAR_H*JUMP_CLEAR; }
 function canHurt(f){ return !!f && !(f.baoti > 0) && !(f.parry > 0); }
+function lockState(f){ return !!(f && f.white > 0); }   // 臭水渐白期间血照掉、状态不切
 function rageMul(f){ return f && f.redhot>0 ? 2 : 1; }
 const RANGE_SCALE = () => Math.max(W/1000, CHAR_W/200);
 function consumeParry(f, fromSide){
@@ -920,7 +1020,7 @@ function startRed(owner){
 function realDmg(fromSide, victim, dmg){
   if(victim && victim.breathe>0 && dmg>0) victim.breathe=0;
   if(RED.on && RED.owner && victim===RED.owner && RED.foe && fromSide===RED.foe.side) endRed();
-  const owner = fromSide==='p1' ? f1 : f2;
+  const owner = fromSide==='p1' ? f1 : fromSide==='p2' ? f2 : null;
   if(owner && owner.vamp>0 && victim && victim!==owner && dmg>0){
     owner.hp = Math.min(owner.maxhp, owner.hp + dmg);
   }
@@ -983,7 +1083,9 @@ function landHit(a, b){
 
   if(m.fx==='shot' || m.fx==='flashbang' || m.fx==='spray' ||
      m.fx==='bead' || m.fx==='beads' || m.fx==='selfcost' || m.fx==='heal' || m.fx==='gap' ||
-     m.fx==='redhot' || m.fx==='swing' || m.fx==='shield' || m.fx==='thorns'){
+     m.fx==='redhot' || m.fx==='swing' || m.fx==='shield' || m.fx==='thorns' ||
+     m.fx==='minitrain' || m.fx==='subway' || m.fx==='qisee' ||
+     m.fx==='stinkbottle' || m.fx==='choublast'){
     triggerFx(a,b,m.fx); return;
   }
   const omni = m.fx==='summon', rs = RANGE_SCALE();
@@ -992,21 +1094,29 @@ function landHit(a, b){
   const before = b.hp;
   let dmg = (m.key==='punch' && a.rage>0 && !a.isClone) ? m.dmg*2 : m.dmg;
   dmg *= rageMul(a);
+  if((b.seen||0)>0) dmg += SEE_BONUS;
   if(a.isClone) dmg = Math.round(dmg*(a.dmgMul||0.5));
   dealDamage(b, dmg, a.side);
   if(m.fx==='red') startRed(a);
   if(m.fx==='morph'){ b.morph = MORPH_MS; flash = Math.max(flash,.35); }
-  if(m.fx==='bind'){ b.bind = BIND_MS; b.bindImg = imgOf(a,'chain'); flash = Math.max(flash,.18); shake=Math.max(shake,4); return; }
+  if(m.fx==='dash'){
+    a.x = Math.max(CHAR_W*0.45, Math.min(W-CHAR_W*0.45,
+                   a.x + a.facing*CHAR_W*0.28));
+    a.vx = 0;
+  }
+  if(m.fx==='bind'){ if(!lockState(b)){ b.bind = BIND_MS; b.bindImg = imgOf(a,'chain'); } flash = Math.max(flash,.18); shake=Math.max(shake,4); return; }
   if(m.fx==='triple') startCombo(a, b, 6, 3, COMBO_GAP);
   if(m.fx==='double') startCombo(a, b, DOUBLE_DMG, 2, DOUBLE_GAP);
   if(m.fx==='summon'){
-    b.stun = SUMMON_STUN; b.state='idle'; b.t=0; b.move=null; b.hitDone=false;
+    if(!lockState(b)){ b.stun = SUMMON_STUN; b.state='idle'; b.t=0; b.move=null; b.hitDone=false; }
     a.rage = RAGE_MS;
     startSummon(a);
     flash = Math.max(flash,.28); shake = Math.max(shake, 14);
   }
-  b.state='hurt'; b.t=0; b.move=null;
-  b.vx += a.facing * m.knock * 14;
+  if(!lockState(b)){
+    b.state='hurt'; b.t=0; b.move=null;
+    b.vx += a.facing * m.knock * 14;
+  }
   shake = Math.max(shake, m.shake);
   flash = Math.max(flash, m.key==='ult' ? .55 : .22);
   if(m.key==='ult'){ shake = Math.max(shake, 24); }
@@ -1024,8 +1134,9 @@ function landHit(a, b){
 }
 function finish(w){
   if(!running) return;
+  stopArrive();
   if(f1 && f2 && f1.hp>0 && f2.hp>0) return;
-  running = false; clearSummon(); clearClones(); endRed(); bolts=[]; winner = (w.side==='p1') ? 1 : 2;
+  running = false; clearSummon(); clearClones(); endRed(); bolts=[]; trains=[]; winner = (w.side==='p1') ? 1 : 2;
   NET.overWin = winner; NET.overAt = performance.now();
   if(NET.role!=='local') publish('over', {win:winner});
   showResult(winner);
@@ -1216,6 +1327,53 @@ function updateCombos(dt){
   combos=combos.filter(c=>!c.done);
 }
 
+function updateWhite(dt){
+  [f1,f2].forEach(f=>{
+    if(!running || !f || !(f.white>0)) return;
+    f.whiteT += dt;
+    f.white = Math.max(0, f.white-dt);
+    if(!f.whiteBoom && f.whiteT >= STINK_WHITE_MS){
+      f.whiteBoom = true;
+      const n = f.whiteN||0, foe = f.side==='p1' ? f2 : f1;
+      // 结算顺序写死：先扣对面，对面没了立刻分胜负，自己永远最后扣
+      if(n>0 && foe) dealDamage(foe, n*STINK_FOE, null, {noThorns:true});
+      flash = Math.max(flash, .65); shake = Math.max(shake, 26);
+      spawnHit(f,'spray'); if(foe) spawnHit(foe,'spray');
+      if(foe && foe.hp<=0){
+        finish(f);
+      } else if(n>0){
+        dealDamage(f, n*STINK_SELF, null, {noThorns:true});
+        if(f.hp<=0) finish(foe);
+      }
+    }
+  });
+}
+function updateBrake(dt){
+  const list = [f1,f2];
+  if(summon) list.push(summon);
+  clones.forEach(c=>list.push(c));
+  for(const f of list){
+    if(!f || !(f.brake>0)){ if(f) f.brakeDone=false; continue; }
+    if(f.state==='hurt'){ f.brake=0; f.brakeDone=false; continue; }
+    f.brakeT += dt;
+    f.brake = Math.max(0, f.brake-dt);
+    if(f.brakeT < BRAKE_DASH){
+      const p = f.brakeT/BRAKE_DASH;
+      f.x = f.brakeX0 + (f.brakeTarget-f.brakeX0)*(1-Math.pow(1-p,2));
+      f.vx = 0;
+    } else {
+      f.x = f.brakeTarget;
+      if(!f.brakeDone){
+        f.brakeDone = true;
+        const tgt = f.side==='p1' ? f2 : f1;
+        landHit(f, tgt);
+        spawnHit(f, 'shot');
+        shake = Math.max(shake, 14); flash = Math.max(flash, .16);
+      }
+    }
+    f.x = Math.max(CHAR_W*0.45, Math.min(W-CHAR_W*0.45, f.x));
+  }
+}
 function updateCrush(dt){
   const list = [f1,f2];
   if(summon) list.push(summon);
@@ -1365,7 +1523,7 @@ function triggerFx(a, b, kind){
     else {
       spawnHit(b,'shot');
       const before = b.hp;
-      dealDamage(b, m.dmg*rageMul(a), a.side);
+      dealDamage(b, m.dmg*rageMul(a) + ((b.seen||0)>0 ? SEE_BONUS : 0), a.side);
       b.vx += a.facing * 0.4;
       shake = Math.max(shake, 9); flash = Math.max(flash, .18);
       if(b.hp<=0) finish(a);
@@ -1373,9 +1531,11 @@ function triggerFx(a, b, kind){
   } else if(kind==='flashbang'){
     if(!canHurt(b)){ guardFx(b, a.side); return; }
 
-    b.stun = FLASHBANG_STUN;
-    b.state = 'idle'; b.t = 0; b.move = null; b.hitDone = false;
-    b.spray = null;
+    if(!lockState(b)){
+      b.stun = FLASHBANG_STUN;
+      b.state = 'idle'; b.t = 0; b.move = null; b.hitDone = false;
+      b.spray = null;
+    }
     flash = Math.max(flash, .45); shake = Math.max(shake, 7);
   } else if(kind==='spray'){
     a.spray = { n:SPRAY_CFG.count, t:0, dmg:SPRAY_CFG.dmgPer, side:a.side };
@@ -1400,6 +1560,18 @@ function triggerFx(a, b, kind){
   } else if(kind==='redhot'){
     a.redhot = REDHOT_MS;
     flash = Math.max(flash, .22); shake = Math.max(shake, 8);
+  } else if(kind==='qisee'){
+    if(b && !lockState(b)) b.seen = SEE_MS;
+    flash = Math.max(flash, .12); spawnHit(a,'spray');
+  } else if(kind==='stinkbottle'){
+    a.stink = Math.min(STINK_MAX, (a.stink||0) + 1);
+    flash = Math.max(flash, a.stink>=STINK_MAX ? .22 : .10);
+    shake = Math.max(shake, a.stink>=STINK_MAX ? 8 : 4);
+    spawnHit(a,'spray');
+  } else if(kind==='choublast'){
+    // 大招伤害由 updateWhite 在白到极点时统一结算
+  } else if(kind==='minitrain' || kind==='subway'){
+    spawnTrain(a, kind==='subway');
   } else if(kind==='shield'){
     a.shield = Math.min(60, a.shield + SHIELD_AMT); a.shieldT = SHIELD_MS;
     flash = Math.max(flash, .20); shake = Math.max(shake, 6);
@@ -1426,6 +1598,279 @@ function spawnBolt(owner){
   bolts.push({ x:owner.x + owner.facing*CHAR_W*0.22, dir:owner.facing,
     side:owner.side, life:BOLT_LIFE, img, dot:true });
   flash = Math.max(flash,.30); shake = Math.max(shake, 10);
+}
+let ARRIVE_CTX = null, ARRIVE_NODES = [];
+function arriveCtx(){
+  if(ARRIVE_CTX) return ARRIVE_CTX;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if(!AC) return null;
+  try{ ARRIVE_CTX = new AC(); }catch(e){ return null; }
+  return ARRIVE_CTX;
+}
+function arriveTone(ctx, freq, t0, dur, vol){
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type='sine'; o.frequency.setValueAtTime(freq, t0);
+  o.connect(g); g.connect(ctx.destination);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(vol, t0+0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0+dur);
+  o.start(t0); o.stop(t0+dur+0.02);
+  ARRIVE_NODES.push(o);
+  o.onended = ()=>{ ARRIVE_NODES = ARRIVE_NODES.filter(n=>n!==o); };
+}
+function synthArrive(big){
+  // 「叮咚」报站铃：两声下行音 + 泛音，纯代码合成，不用任何文件
+  const ctx = arriveCtx();
+  if(ctx){
+    try{
+      if(ctx.state==='suspended'){ const r=ctx.resume(); if(r&&r.catch) r.catch(()=>{}); }
+      const t = ctx.currentTime + 0.01;
+      const f1 = big ? 660 : 988, f2 = big ? 523 : 784, v = big ? 0.30 : 0.22;
+      arriveTone(ctx, f1,   t,       0.26, v);
+      arriveTone(ctx, f1*2, t,       0.20, v*0.25);
+      arriveTone(ctx, f2,   t+0.26, 0.42, v);
+      arriveTone(ctx, f2*2, t+0.26, 0.30, v*0.25);
+    }catch(e){}
+  }
+  // 系统中文语音报站「地铁到站了」，没装语音也还有上面的铃
+  try{
+    const SS = window.speechSynthesis;
+    if(SS && window.SpeechSynthesisUtterance){
+      SS.cancel();
+      const u = new SpeechSynthesisUtterance('地铁到站了');
+      u.lang='zh-CN'; u.rate=1.08; u.pitch=1.0; u.volume=0.95;
+      SS.speak(u);
+    }
+  }catch(e){}
+}
+function playArrive(big){
+  const c = BY_ID.linzih;
+  const a = (big ? c.arriveBig : c.arriveMini) || c.arrive || null;
+  if(a){
+    try{
+      a.currentTime = 0; a.volume = ARRIVE_VOL;
+      const pr = a.play();
+      if(pr && pr.catch) pr.catch(()=>{});
+    }catch(e){}
+    return;
+  }
+  synthArrive(big);   // 没放 mp3 就自己生成到站音
+}
+function stopArrive(){
+  const c = BY_ID.linzih;
+  ['arrive','arriveBig','arriveMini'].forEach(k=>{
+    const a = c[k];
+    if(a){ try{ a.pause(); a.currentTime = 0; }catch(e){} }
+  });
+  try{ if(window.speechSynthesis) window.speechSynthesis.cancel(); }catch(e){}
+  ARRIVE_NODES.forEach(o=>{ try{ o.stop(); }catch(e){} });
+  ARRIVE_NODES = [];
+}
+function spawnTrain(owner, big){
+  const cfg = big ? TRAIN_BIG : TRAIN_MINI;
+  const dir = owner.facing;
+  const NAT = BY_ID.linzih.trainImg || null;
+  const ratio = (NAT instanceof Image && NAT.width>0) ? NAT.height/NAT.width : 0;
+  const baseW = Math.min(CHAR_W*TRAIN_LEN, W*0.92);   // 再长的整图也不超出屏幕
+  const k = (big ? 1 : TRAIN_SCALE) * baseW/(CHAR_W*TRAIN_LEN);
+  const dispW = CHAR_W*TRAIN_LEN*k;
+  const dispH = ratio ? dispW*ratio : CHAR_H*1.12*k;
+  const len = dispW;
+  const sx = big ? owner.x - dir*(W*0.55 + len*0.5) : owner.x + dir*CHAR_W*0.45;
+  const tgt = owner.side==='p1' ? f2 : f1;
+  const ahead0 = tgt ? (tgt.x - sx)*dir - len*0.5 : Infinity;
+  const o = {
+    x: sx, x0: sx,
+    dir, side:owner.side, big, len, scale:k, dispW, dispH, img:NAT,
+    speed:cfg.speed*(W/1000), life:cfg.life, max:cfg.life,
+    dmg:cfg.dmg*rageMul(owner), knock:cfg.knock, gap:cfg.gap,
+    acc:0, hit:false, missCd:0, arrived:false, prevAhead:ahead0
+  };
+  trains.push(o);
+  // 生成时车就已经快到站了（窄屏小列车常这样）：立刻报站，绝不穿完人才响
+  if(tgt && ahead0 <= CHAR_W*ARRIVE_LEAD){ o.arrived = true; playArrive(big); }
+  flash = Math.max(flash, big?.34:.18); shake = Math.max(shake, big?18:8);
+}
+function updateTrains(dt){
+  const NAT = BY_ID.linzih.trainImg || null;
+  for(const o of trains){
+    if(!o.img && NAT instanceof Image && NAT.width>0){
+      o.img = NAT;
+      o.dispH = o.dispW*(NAT.height/NAT.width);
+    }
+    o.life -= dt;
+    o.x += o.dir*o.speed*dt;
+    if(!o.arrived){
+      const t0 = o.side==='p1' ? f2 : f1;
+      const nose = o.x + o.dir*o.len*0.5;
+      const ahead = t0 ? (t0.x - nose)*o.dir : Infinity;
+      // 车头刚进入「到站提前量」那一帧就报站：此时一定还没撞到人
+      if(ahead <= CHAR_W*ARRIVE_LEAD && o.prevAhead > CHAR_W*ARRIVE_LEAD){
+        o.arrived = true; playArrive(o.big);
+      }
+      o.prevAhead = ahead;
+    }
+    o.missCd = Math.max(0,o.missCd-dt);
+    const tgt = o.side==='p1' ? f2 : f1;
+    if(!tgt || tgt.hp<=0) continue;
+    const inside = Math.abs(tgt.x-o.x) < o.len*0.5 + CHAR_W*0.30;
+    if(!inside){ o.acc = 0; continue; }
+    if(tgt.jumpOff > CHAR_H*0.30){
+      if(o.missCd<=0){ spawnMiss(tgt); o.missCd=260; }
+      continue;
+    }
+    if(!canHurt(tgt)){
+      if(o.big) o.hit = true;
+      if(o.missCd<=0){ guardFx(tgt,o.side); o.missCd=260; }
+      continue;
+    }
+    if(consumeParry(tgt,o.side)){ if(o.big) o.hit=true; continue; }
+    if(o.big){
+      if(o.hit) continue;
+      o.hit=true;
+      dealDamage(tgt, o.dmg, o.side);
+      tgt.vx += o.dir*o.knock; spawnHit(tgt,'spray');
+      shake=Math.max(shake,20); flash=Math.max(flash,.3);
+      if(tgt.hp<=0) finish(o.side==='p1'?f1:f2);
+    } else {
+      o.acc += dt;
+      if(o.acc < o.gap) continue;
+      o.acc -= o.gap;
+      dealDamage(tgt, o.dmg, o.side);
+      tgt.vx += o.dir*o.knock; spawnHit(tgt,'spray');
+      shake=Math.max(shake,5); flash=Math.max(flash,.06);
+      if(tgt.hp<=0) finish(o.side==='p1'?f1:f2);
+    }
+  }
+  trains = trains.filter(o=>o.life>0 && running);
+}
+function drawBrakeFx(){
+  [f1,f2].forEach(f=>{
+    if(!f || !(f.brake>0) || f.brakeT >= BRAKE_DASH) return;
+    const x = VIEW.x(f.x), d = VIEW.face(f.facing);
+    ctx.save();
+    ctx.strokeStyle='rgba(255,225,160,.55)'; ctx.lineWidth=Math.max(1,CHAR_W*0.014);
+    for(let i=0;i<4;i++){
+      const yy = GROUND - CHAR_H*(0.10+i*0.13);
+      ctx.beginPath();
+      ctx.moveTo(x-d*CHAR_W*(0.30+i*0.12), yy);
+      ctx.lineTo(x-d*CHAR_W*(0.75+i*0.16), yy);
+      ctx.stroke();
+    }
+    ctx.restore();
+  });
+}
+function stinkBottle(x, y, sz, img, glow){
+  ctx.save();
+  if(glow){
+    ctx.shadowColor='rgba(190,255,120,.95)';
+    ctx.shadowBlur=14+6*Math.sin(fxT*0.012+x*0.05);
+    ctx.strokeStyle='rgba(215,255,145,.9)'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.arc(x,y,sz*0.72,0,Math.PI*2); ctx.stroke();
+  }
+  if(img instanceof Image){
+    ctx.drawImage(img, x-sz/2, y-sz/2, sz, sz*(img.height/img.width));
+  } else {
+    const g=ctx.createLinearGradient(x,y-sz/2,x,y+sz/2);
+    g.addColorStop(0,'#c8e08a'); g.addColorStop(1,'#5f7a2c');
+    ctx.fillStyle=g;
+    ctx.beginPath();
+    if(ctx.roundRect) ctx.roundRect(x-sz*0.28,y-sz*0.34,sz*0.56,sz*0.72,sz*0.14);
+    else ctx.rect(x-sz*0.28,y-sz*0.34,sz*0.56,sz*0.72);
+    ctx.fill();
+    ctx.fillStyle='#3b4a1d'; ctx.fillRect(x-sz*0.16,y-sz*0.50,sz*0.32,sz*0.18);
+    ctx.fillStyle='rgba(255,255,255,.45)'; ctx.fillRect(x-sz*0.20,y-sz*0.22,sz*0.10,sz*0.44);
+    ctx.fillStyle='#e6f5b0'; ctx.font='bold '+Math.max(8,sz*0.30)+'px sans-serif';
+    ctx.textAlign='center'; ctx.fillText('臭',x,y+sz*0.16); ctx.textAlign='left';
+  }
+  ctx.restore();
+}
+function drawStinkOrbit(){
+  const img = BY_ID.qiuqir && BY_ID.qiuqir.stinkImg;
+  [f1,f2].forEach(f=>{
+    if(!f || f.charId!=='qiuqir' || !f.stink) return;
+    const cx = VIEW.x(f.x), cy = GROUND - CHAR_H*0.52;
+    const rx = CHAR_W*0.86, ry = CHAR_H*0.30;
+    const full = f.stink>=STINK_MAX, sz = CHAR_W*0.26;
+    for(let i=0;i<f.stink;i++){
+      const ang = (f.stinkAng||0) + i*Math.PI*2/STINK_MAX;
+      stinkBottle(cx+Math.cos(ang)*rx, cy+Math.sin(ang)*ry, sz, img, full);
+    }
+  });
+}
+function drawWhite(){
+  const f = [f1,f2].find(o=>o && o.white>0);
+  if(!f) return;
+  const p = Math.min(1, f.whiteT/STINK_WHITE_MS);
+  const a = f.whiteBoom ? 1 : p*0.94;
+  ctx.fillStyle='rgba(255,255,255,'+a+')'; ctx.fillRect(0,0,W,H);
+  const img = BY_ID.qiuqir && BY_ID.qiuqir.stinkImg;
+  const bx = VIEW.x(f.x), by = GROUND-CHAR_H*0.55, sz = CHAR_W*0.30;
+  stinkBottle(bx-CHAR_W*0.24, by, sz, img, false);
+  stinkBottle(bx+CHAR_W*0.24, by, sz, img, false);
+  ctx.save();
+  ctx.fillStyle='rgba(30,40,20,'+Math.min(.8,a)+')';
+  ctx.font='bold 14px sans-serif'; ctx.textAlign='center';
+  ctx.fillText(f.whiteBoom ? '臭水爆炸 · '+(f.whiteN||0)+' 瓶' : '臭水蓄力 · 渐渐泛白', W/2, H*0.16);
+  ctx.textAlign='left'; ctx.restore();
+}
+function drawTrains(){
+  for(const o of trains){
+    const x = VIEW.x(o.x), d = VIEW.face(o.dir), sc = o.scale;
+    const L = CHAR_W*TRAIN_LEN, hh = CHAR_H*0.56, y = -CHAR_H*0.62;
+    const cars = 4, cw = L/cars;
+    ctx.save();
+    ctx.translate(x, GROUND);
+    ctx.scale(sc, sc);
+    // 轨道
+    ctx.fillStyle='rgba(190,200,225,.35)';
+    ctx.fillRect(-L/2, -hh*0.06, L, Math.max(2,CHAR_W*0.018));
+    // 速度线
+    ctx.strokeStyle='rgba(150,220,255,.30)'; ctx.lineWidth=Math.max(1,CHAR_W*0.012);
+    for(let i=0;i<4;i++){
+      ctx.beginPath(); ctx.moveTo(-d*(L/2+CHAR_W*(0.35+i*0.28)), y-hh*0.55+i*hh*0.3);
+      ctx.lineTo(-d*(L/2+CHAR_W*(0.10+i*0.22)), y-hh*0.55+i*hh*0.3); ctx.stroke();
+    }
+    if(o.img instanceof Image){
+      ctx.save();
+      if((d>0) !== TRAIN_NOSE_RIGHT) ctx.scale(-1,1);  // 车头始终朝行进方向
+      const ih = L * (o.img.height/o.img.width);   // 保持原图宽高比
+      const bottom = -CHAR_H*0.06;                 // 车轮贴地
+      ctx.drawImage(o.img, -L/2, bottom-ih, L, ih);
+      ctx.restore();
+      ctx.restore(); continue;
+    }
+    for(let c=0;c<cars;c++){
+      const cx = -L/2 + cw*(c+0.5) + d*cw*0.02;
+      const g = ctx.createLinearGradient(cx, y-hh, cx, y+hh*0.1);
+      g.addColorStop(0,'#eef4fb'); g.addColorStop(.42,'#b9c9dc'); g.addColorStop(1,'#68788f');
+      ctx.fillStyle=g;
+      const pad=Math.max(1,cw*0.02), bx=cx-cw/2+pad, by=y-hh, bw=cw-pad*2, bh=hh*1.05;
+      ctx.beginPath();
+      if(ctx.roundRect) ctx.roundRect(bx,by,bw,bh,Math.max(2,cw*0.06));
+      else ctx.rect(bx,by,bw,bh);
+      ctx.fill();
+      ctx.fillStyle='#2b7fc4'; ctx.fillRect(bx,by,bw,Math.max(2,hh*0.10));
+      for(let i=0;i<3;i++){
+        const wx=bx+bw*(0.10+i*0.30), ww=bw*0.22;
+        ctx.fillStyle='rgba(150,235,255,.92)';
+        ctx.fillRect(wx, by+hh*0.22, ww, hh*0.36);
+        ctx.strokeStyle='rgba(30,70,100,.65)'; ctx.lineWidth=1;
+        ctx.strokeRect(wx, by+hh*0.22, ww, hh*0.36);
+      }
+      ctx.strokeStyle='rgba(50,70,95,.55)';
+      ctx.beginPath(); ctx.moveTo(bx+bw*0.80,by+hh*0.10); ctx.lineTo(bx+bw*0.80,by+hh*0.88); ctx.stroke();
+      ctx.fillStyle='rgba(255,255,255,.18)'; ctx.fillRect(bx,by+hh*0.72,bw,hh*0.06);
+    }
+    const hx = d*(L/2 - cw*0.04);
+    ctx.fillStyle='#ffe9a0';
+    ctx.beginPath(); ctx.arc(hx, y-hh*0.18, Math.max(2,CHAR_W*0.035),0,Math.PI*2); ctx.fill();
+    const lg=ctx.createLinearGradient(hx,0,hx+d*CHAR_W*0.8,0);
+    lg.addColorStop(0,'rgba(255,235,160,.35)'); lg.addColorStop(1,'rgba(255,235,160,0)');
+    ctx.fillStyle=lg; ctx.fillRect(Math.min(hx,hx+d*CHAR_W*0.8), y-hh*0.35,
+                                   CHAR_W*0.8, hh*0.34);
+    ctx.restore();
+  }
 }
 function updateBolts(dt){
   for(const o of bolts){
@@ -1602,7 +2047,8 @@ document.getElementById('againBtn').onclick = ()=>{
 document.getElementById('menuBtn').onclick = backToMenu;
 document.getElementById('backBtn').onclick = backToMenu;
 function backToMenu(){
-  running=false; inGame=false; AI.on=false; clearSummon(); clearClones(); endRed(); rats=[]; chessPieces=[]; hitFx=[]; bolts=[]; disconnectNet();
+  stopArrive();
+  running=false; inGame=false; AI.on=false; clearSummon(); clearClones(); endRed(); rats=[]; chessPieces=[]; hitFx=[]; bolts=[]; trains=[]; disconnectNet();
   document.getElementById('game').style.display='none';
   document.getElementById('menu').style.display='flex';
   document.getElementById('backBtn').style.display='none';
@@ -1614,7 +2060,10 @@ function backToMenu(){
 
 function update(dt, now){
   fxT += dt;
+  updateWhite(dt);
+  updateBrake(dt);
   updateCrush(dt);
+  updateTrains(dt);
   updateRed(dt);
   if(summon){ summonLife -= dt; if(summonLife<=0) clearSummon(); }
   clones.forEach(c=>{
@@ -1632,7 +2081,7 @@ function update(dt, now){
     const isCl = !!f.isClone;
     const other = (isSum||isCl) ? (f.side==='p1'?f2:f1) : (f===f1?f2:f1);
     let inp = isSum ? summonInput() : isCl ? cloneInput(f) : inputFor(f===f1?0:1);
-    if(f.breathe>0) inp = {x:0,y:0,jump:false,crouch:false,turn:false,acts:[]};
+    if(f.breathe>0 || f.brake>0 || f.white>0) inp = {x:0,y:0,jump:false,crouch:false,turn:false,acts:[]};
     if(f.swing>0) inp = {x:inp.x,y:inp.y,jump:inp.jump,crouch:inp.crouch,turn:inp.turn,acts:[]};
     if(f.bind>0) inp = {x:0,y:0,jump:false,crouch:false,turn:false,acts:inp.acts.slice()};
 
@@ -1649,6 +2098,8 @@ function update(dt, now){
     f.rage  = Math.max(0, (f.rage||0)-dt);
     f.healWindow = Math.max(0, (f.healWindow||0)-dt);
     f.bind = Math.max(0, (f.bind||0)-dt);
+    f.seen = Math.max(0, (f.seen||0)-dt);
+    f.stinkAng = (f.stinkAng||0) + dt*STINK_ORBIT_SPEED;
     if(f.boltDot>0){
       f.boltDot = Math.max(0, f.boltDot-dt);
       f.boltDotT += dt;
@@ -1978,8 +2429,11 @@ function draw(){
     ctx.restore();
     drawFighter(c);
   });
+  drawStinkOrbit();
+  drawBrakeFx();
   drawRats();
   drawChess();
+  drawTrains();
   drawBolts();
   [f1,f2].forEach(f=>{ if(f) drawBind(f); });
   drawHitFx();
@@ -2003,8 +2457,12 @@ function draw(){
     ctx.textAlign='left';
   }
   if(flash>0.01){ ctx.fillStyle='rgba(255,255,255,'+flash+')'; ctx.fillRect(0,0,W,H); }
+  drawWhite();
 }
 function statusText(f){
+  if(f.white>0) return '臭水爆炸 ' + (f.white/1000).toFixed(1) + 's · 蓄力不可打断';
+  if(f.seen>0) return '被看穿 ' + (f.seen/1000).toFixed(1) + 's';
+  if(f.stink>0) return '臭水 ×' + f.stink + (f.stink>=STINK_MAX ? ' · 已亮起' : '');
   if(f.vamp>0) return '吸血 ' + (f.vamp/1000).toFixed(1) + 's';
   if(f.regen>0) return '回气 ' + (f.regen/1000).toFixed(1) + 's · 只可普攻';
   if(f.breathe>0) return '调息 ' + (f.breathe/1000).toFixed(1) + 's';
